@@ -24,6 +24,14 @@
 
 The project will develop a heart-disease classifier to help a cardiac specialist assess whether a patient may be predisposed to a specific heart disease. The system is intended to support clinical specialists; it is not a replacement for medical diagnosis.
 
+## Confirmed dataset labels (2026-11-23)
+
+- `data/raw/Brugada_N_HL/` contains normal/control recordings and is the negative class for the Brugada task.
+- `data/raw/BS_HL/` contains Brugada syndrome recordings and is the positive class for the Brugada task.
+- The two Long QT files are stored outside the repository in `C:\\Users\\snirc\\OneDrive - Technion\\Noam Gouldman's files - final - with database\\Data\\raw_data\\LQT_TEST_N`. This dataset is too small for training a Long QT classifier and must remain separate from the Brugada normal and disease classes.
+
+The primary task is binary Brugada classification. Long QT data is exploratory only unless additional clinically labeled recordings become available.
+
 ## Repository organization
 
 - `docs/lab_docs/`: Administrative documents from the Technion laboratory, including rules, assignments, submission requirements, and dates. Some dates may refer to 2025 and may not apply to the current academic year.
@@ -34,6 +42,16 @@ The project will develop a heart-disease classifier to help a cardiac specialist
 - `organizations/`: Information about relevant organizations and institutions, such as the Technion, HSDSL, and Rambam Hospital.
 - `skills/`: Project-specific instructions and skills for coding agents. Add each reusable agent skill as a separate Markdown file.
 - `data/`: Dataset-related files. Keep raw and processed data separated; do not commit private patient data or other sensitive clinical information.
+- Data folders are Git-ignored by default, including raw and processed datasets. The exception is `data/example_data/`, which is the repository-approved example dataset for development and experimentation; its `.ecg` recordings use Git LFS. Do not change the ignore rules or add other data without explicit approval.
+
+### Recovered Brugada raw data
+
+- The recovered dataset is under `data/raw/Brugada_N_HL_recovered/Brugada_N_HL/` and currently contains **77 `.ecg` recordings and 77 `.arrexp.xml` annotation/export files**.
+- The `.ecg` files are large binary Holter recordings; observed sizes range from about 18 MB to 284 MB. They are not text files and should not be edited or committed without following the data and Git LFS rules.
+- The XML filenames and ECG filenames use different formats. In this fictional example, the ECG is `EXAMPLE_7.1.2020_N_HL.ecg` and the XML is `EXAMPLE_2020-01-07_0844_N_HL.arrexp.xml`. The patient ID and recording date link the two files.
+- The current file counts are equal, but a complete automated patient/date pairing check is still required before preprocessing. Do not assume equal counts alone prove every pair is correct.
+- The XML root is `ArrhythmiaExport`. It includes `PatientInformation` (including patient ID), `RecordingInformation` (recording start time, duration, total analyzed time, channel count, and beat count), daily summaries, and timestamped arrhythmia/event annotations.
+- The recovered XML sample reports **12 channels** and includes event labels such as `Artefact`. The XML is an analysis/export annotation format, not a simple single disease-label file; determine the usable Brugada label from the complete annotation content and clinical metadata.
 - `src/`: Source code.
 - `models/`: Model definitions, checkpoints, and model-related documentation.
 - `tests/`: Automated tests and validation code.

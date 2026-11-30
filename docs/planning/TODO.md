@@ -48,6 +48,12 @@ When a task is done, set its Status to [x], add the completion date to Notes, an
 - **Description:** Finish the questions in `docs/planning/questions.md` before meeting Miri, update the project documents with her answers, schedule an appointment with Amit, and speak again with Inbar (former student).
 - **Notes:** The current reported data count is 12 Long QT recordings compared with 120 Brugada recordings, and the Brugada recordings appear to be Type 1 only. Validate the counts, labels, Brugada type, and patient-level independence before making a final project decision.
 
+### T11. Add the recovered data after the X-format fix
+- **Status:** [ ]
+- **Priority:** High
+- **Description:** After the X-format issue is fixed, add the recovered data to the approved data location and document its organization and labels.
+- **Notes:** Keep the data under the repository rules; do not add ignored or sensitive data without approval.
+
 
 ## Done
 

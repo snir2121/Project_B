@@ -24,10 +24,50 @@ When adding an entry to "Ideas", "Decisions" or "General notes", include the dat
 
 - There are 12 independent channels.
 
+## Dataset definitions
+
+The current clinical dataset interpretation, confirmed by the project team on 2026-11-23, is:
+
+- `data/raw/Brugada_N_HL/`: normal/control Holter recordings without Brugada syndrome; use as the negative class.
+- `data/raw/BS_HL/`: Holter recordings from patients with Brugada syndrome; use as the positive class.
+- `C:\\Users\\snirc\\OneDrive - Technion\\Noam Gouldman's files - final - with database\\Data\\raw_data\\LQT_TEST_N`: local folder containing the two Long QT files that were found. This is not part of the Brugada classification dataset.
+
+The primary classification task is therefore binary Brugada classification: normal/control versus Brugada syndrome. The two Long QT files are insufficient for training a Long QT classifier and should be treated as exploratory data for format inspection, pipeline testing, or QT-measurement demonstrations only. They must not be silently included in either Brugada class.
+
+All recordings must be split by patient, not by individual windows or files. The dataset manifest should include an explicit disease label and classification label rather than relying only on folder names.
+
 ## Research topics
 
 - Heart conditions: Long QT, Brugada. Possibly Yoav's lab pages.
 - Signal processing for ECG.
+
+## Initial project plan
+
+This is the initial working plan and should be revised after confirming the data and clinical requirements with Boaz and Miri.
+
+### Recommended direction
+
+- Prioritize **Brugada classification**, because the current reported dataset contains about 120 Brugada recordings versus about 12 Long QT recordings, and Brugada is the more important clinical priority.
+- Validate whether the available Brugada recordings are Type 1 only and ensure that the target labels match the doctor's requirements.
+- Use ECG-wave segmentation as a supporting foundation rather than making it the final clinical objective.
+- Do not make Long QT the main direction until the availability and quality of classified Long QT data are confirmed.
+
+### Development stages
+
+1. Inspect the raw files, sampling rates, channels, annotations, patient identifiers, labels, and recording counts.
+2. Establish a simple baseline using engineered ECG features with Logistic Regression or Random Forest. Use it as a sanity check and comparison point, not necessarily as the final model.
+3. Train a 1D U-Net or similar temporal model for P-wave, QRS, T-wave, and background segmentation using the available annotated data where appropriate.
+4. Train and compare 1D CNN and 1D ResNet models for Brugada classification. Consider CNN-BiLSTM or an ensemble only if they improve validation performance.
+5. Build a clinician-facing prototype that displays suspicious Holter windows, predictions, confidence, and relevant ECG features.
+
+### Evaluation requirements
+
+- Split data at the patient level so recordings or windows from the same patient do not appear in both training and testing.
+- Do not optimize for accuracy alone, especially if Brugada cases are less common than normal recordings.
+- Report sensitivity, specificity, precision, recall, AUROC, AUPRC, and false positives per recording or per hour.
+- Measure segmentation timing error in milliseconds and confirm with Miri what accuracy is clinically useful.
+- Keep a separate untouched test set for the final evaluation.
+- Treat the system as clinical decision support, not an autonomous diagnosis tool.
 
 ## Ideas
 
