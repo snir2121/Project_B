@@ -8,7 +8,8 @@ When adding an entry to "Ideas", "Decisions" or "General notes", include the dat
 
 ## Project context
 
-- **Project:** 10699. AI analyzer for Holter ECG signals
+- **Project number (ours):** 11085
+- **General project number:** 10699. AI analyzer for Holter ECG signals
 - **Lab:** High-Speed Digital Systems Lab (HSDSL)
 - **Type:** General
 - **Contact (supervisor):** Boaz Mizrachi - boazm@ee.technion.ac.il
@@ -17,8 +18,21 @@ When adding an entry to "Ideas", "Decisions" or "General notes", include the dat
 
 ## Goals and requirements
 
-- Boaz mainly wants a ready-made product with a GUI. We need to define (characterize) what it does.
-- We can explore what to build on our own, together with the other students working on this.
+- **Direction (decided with Boaz, 2026-12-12):** build on top of the previous projects (see "Previous projects" below), improve what's needed, add new features, and deliver a **complete product that the doctor (Miri) will use**.
+- The emphasis is on the **product and client side**, with less heavy R&D. Features that need some R&D (model improvements, new analyses) are still possible.
+- Boaz wants a ready-made product with a GUI. We need to define (characterize) what it does.
+- We need to decide what, and how much, of the previous projects to reuse.
+- Candidate features are in `feature_ideas.md` (same folder).
+
+## Previous projects
+
+Two previous projects worked on this same problem, and both are finished. Each did what our original plan was: trained models to identify Brugada.
+
+- **Amit:** trained models to identify Brugada and Long QT.
+- **Einbar & Eliah:** trained models to identify Brugada. Their lab documents (presentations etc.) are in this Google Drive folder: https://drive.google.com/drive/folders/1M0PiNCct38L4ng0r_aggRQ4rRIHcGK0_
+- **Noam & Itamar** (`docs/refs/Noam_project/`): wave segmentation (P / QRS / T), QT measurement, and Brugada window extraction, without a Brugada classifier. Their relation to the two projects above is not yet clear.
+
+Still to find out: what each team's final product includes (models, code, GUI, results, data used), and where their code and models are. Their lab computers hold the work (T10). All previous projects should be added to the repository (T12).
 
 ## Facts and constraints
 
@@ -44,6 +58,8 @@ All recordings must be split by patient, not by individual windows or files. The
 ## Initial project plan
 
 This is the initial working plan and should be revised after confirming the data and clinical requirements with Boaz and Miri.
+
+> **Note (2026-12-12):** This plan was written before the decision to build on the previous projects. Stages 2–4 (training our own models) may be replaced, fully or partly, by reusing and comparing the previous teams' models. Stage 5 (the clinician-facing prototype) is now the center of the project.
 
 ### Recommended direction
 
@@ -73,9 +89,19 @@ This is the initial working plan and should be revised after confirming the data
 
 <!-- Ideas for what to build or try. Add the date to each entry. -->
 
+- 2026-12-12: Candidate product features are collected in `feature_ideas.md` (same folder).
+
 ## Decisions
 
 <!-- Decisions we've made and why. Add the date to each entry. -->
+
+### 2026-12-12 — No pivot; build a product on top of the previous projects
+
+- **Decision:** after speaking with Boaz, we will not pivot. We will build on the previous projects (Amit's, and Einbar & Eliah's), improve what's needed, add new features, and deliver a complete product that Miri will use.
+- **Emphasis:** product and client side, with less heavy R&D. Features that need some R&D, such as model improvements, are still possible.
+- **Why:** two previous teams already trained Brugada models (and Amit also Long QT), so repeating that work would add little. Turning the results into a product the doctor uses is where we can contribute.
+- **Next:** decide what, and how much, of the previous projects to reuse (T3), after seeing what they deliver (T10, T12).
+- Pivot options considered before this decision were removed; the file `pivot_ideas.md` became `feature_ideas.md`.
 
 ## General notes
 

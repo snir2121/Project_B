@@ -2,7 +2,8 @@
 
 ## Project context
 
-- **Project:** 10699 — AI analyzer for Holter ECG signals
+- **Project number (ours):** 11085
+- **General project number:** 10699 — AI analyzer for Holter ECG signals
 - **Institution:** Technion — Israel Institute of Technology
 - **Laboratory:** High-Speed Digital Systems Laboratory (HSDSL)
 - **Project type:** General
@@ -19,10 +20,12 @@
 - Noam used the public LUDB and ISP ECG databases for annotated wave-segmentation work. Their four target classes are P-wave, QRS complex, T-wave, and background. His report also describes a separate clinically annotated Brugada dataset from ISHNE/Rambam recordings.
 - The report confirms an approximately 30 ms QT/QTc measurement offset during clinical validation. Do not repeat the remembered 20 µs figure as fact without verifying it.
 - Boaz indicated that classified Long QT data may not exist. Confirm this with the doctor before assuming it is available. Brugada is currently the more important clinical priority, although Long QT may be technically easier.
+- **Previous projects:** two earlier projects on this same problem are finished: **Amit** (trained models to identify Brugada and Long QT) and **Einbar & Eliah** (trained models to identify Brugada). Their work is to be added to the repository (see `docs/planning/TODO.md`, T12).
+- **Project direction (decided with Boaz on 2026-12-12):** no pivot. Build on the previous projects, improve what's needed, add features, and deliver a complete product that the doctor (Miri) will use. The emphasis is on the product and client side, with less heavy R&D. Details are in `docs/planning/project_plans.md` ("Decisions"); candidate features are in `docs/planning/feature_ideas.md`.
 
 ## Intended system
 
-The project will develop a heart-disease classifier to help a cardiac specialist assess whether a patient may be predisposed to a specific heart disease. The system is intended to support clinical specialists; it is not a replacement for medical diagnosis.
+The project will deliver a complete product, built on the previous projects' models, to help a cardiac specialist assess whether a patient may be predisposed to a specific heart disease. The system is intended to support clinical specialists; it is not a replacement for medical diagnosis.
 
 ## Confirmed dataset labels (2026-11-23)
 
