@@ -18,19 +18,19 @@ When adding an entry to "Ideas", "Decisions" or "General notes", include the dat
 
 ## Goals and requirements
 
-- **Direction (decided with Boaz, 2026-12-12):** build on top of the previous projects (see "Previous projects" below), improve what's needed, add new features, and deliver a **complete product that the doctor (Miri) will use**.
-- The emphasis is on the **product and client side**, with less heavy R&D. Features that need some R&D (model improvements, new analyses) are still possible.
-- Boaz wants a ready-made product with a GUI. We need to define (characterize) what it does.
-- We need to decide what, and how much, of the previous projects to reuse.
+- **Our goal (agreed 2026-12-17): the Long QT model.** It finds the Q, R, S and T points of each beat, measures QT and QTc at a stable heart rate, decides whether there is Long QT, and identifies the type (LQT1, LQT2, LQT3 or other). Full requirements are under "Decisions", 2026-12-17.
+- **The product:** one plugin for Miri's existing Holter software (Spacelabs), with both the Brugada model and our Long QT model. Einbar & Eliah build the plugin and keep improving the Brugada model. The plugin reads the raw Holter data and writes the markings back into Miri's viewer.
+- **Success metric (Boaz):** Miri actually uses it, and it cuts her ~15 min per Holter instead of adding time.
+- **Direction (decided with Boaz, 2026-12-12):** build on top of the previous projects (see "Previous projects" below), improve what's needed, and deliver a **complete product that the doctor (Miri) will use**. For Long QT, the starting points are Amit's QT tool and Noam & Itamar's wave segmentation.
 - Candidate features are in `feature_ideas.md` (same folder).
 
 ## Previous projects
 
 Two previous projects worked on this same problem, and both are finished. Each did what our original plan was: trained models to identify Brugada.
 
-- **Amit:** trained models to identify Brugada and Long QT.
-- **Einbar & Eliah:** trained models to identify Brugada. Their lab documents (presentations etc.) are in this Google Drive folder: https://drive.google.com/drive/folders/1M0PiNCct38L4ng0r_aggRQ4rRIHcGK0_
-- **Noam & Itamar** (`docs/refs/Noam_project/`): wave segmentation (P / QRS / T), QT measurement, and Brugada window extraction, without a Brugada classifier. Their relation to the two projects above is not yet clear.
+- **Amit:** trained models to identify Brugada, and built a QT tool: it measures QT/QTc automatically in windows, picks the strictest lead, and uses the stricter threshold when sex is unknown. It does not identify the Long QT type. Miri (2026-12-17): looks fine, maybe slight QT overestimation. **This is a main starting point for our Long QT model.**
+- **Einbar & Eliah:** trained models to identify Brugada (96.2% per-beat accuracy, AUROC 0.99 on the test set, as presented 2026-12-17). From 2026-12-17 they build the Spacelabs plugin and keep improving the Brugada model. Their lab documents (presentations etc.) are in this Google Drive folder: https://drive.google.com/drive/folders/1M0PiNCct38L4ng0r_aggRQ4rRIHcGK0_
+- **Noam & Itamar** (`docs/refs/Noam_project/`): wave segmentation (P / QRS / T), QT measurement, and Brugada window extraction, without a Brugada classifier. **Also a starting point for our Long QT model.** Their relation to the two projects above is not yet clear.
 
 Still to find out: what each team's final product includes (models, code, GUI, results, data used), and where their code and models are. Their lab computers hold the work (T10). All previous projects should be added to the repository (T12).
 
@@ -46,7 +46,13 @@ The current clinical dataset interpretation, confirmed by the project team on 20
 - `data/raw/BS_HL/`: Holter recordings from patients with Brugada syndrome; use as the positive class.
 - `C:\\Users\\snirc\\OneDrive - Technion\\Noam Gouldman's files - final - with database\\Data\\raw_data\\LQT_TEST_N`: local folder containing the two Long QT files that were found. This is not part of the Brugada classification dataset.
 
-The primary classification task is therefore binary Brugada classification: normal/control versus Brugada syndrome. The two Long QT files are insufficient for training a Long QT classifier and should be treated as exploratory data for format inspection, pipeline testing, or QT-measurement demonstrations only. They must not be silently included in either Brugada class.
+The Brugada task is binary classification: normal/control versus Brugada syndrome. Since 2026-12-17 that task belongs to Einbar & Eliah. The two Long QT files are insufficient for training a Long QT model and should be treated as exploratory data for format inspection, pipeline testing, or QT-measurement demonstrations only. They must not be silently included in either Brugada class.
+
+**Long QT data (coming, 2026-12-17):** Miri will send her PDF reports plus the matching Holter recordings, anonymized, through a shared Drive (T13). Target: end of January 2027, maybe the first ~5 earlier.
+- Each PDF is linked to its Holter by patient code and recording date. Each measured strip has a time stamp into the Holter.
+- Each PDF page shows one QTc value, labeled by heart rate (e.g. "HR 75"). Agreed assumption: every beat on that page has about that QTc, with small variance.
+- The Long QT type is a property of the patient and shows in every beat, so a patient's type label applies to all their beats. Where the type labels come from (the reports, or a separate list from Miri) is still to confirm.
+- The data includes patients without Long QT, since Miri measures QTc in every Holter she reads.
 
 All recordings must be split by patient, not by individual windows or files. The dataset manifest should include an explicit disease label and classification label rather than relying only on folder names.
 
@@ -60,6 +66,8 @@ All recordings must be split by patient, not by individual windows or files. The
 This is the initial working plan and should be revised after confirming the data and clinical requirements with Boaz and Miri.
 
 > **Note (2026-12-12):** This plan was written before the decision to build on the previous projects. Stages 2–4 (training our own models) may be replaced, fully or partly, by reusing and comparing the previous teams' models. Stage 5 (the clinician-facing prototype) is now the center of the project.
+>
+> **Note (2026-12-17):** Out of date. Our part is now the Long QT model, and Miri will supply Long QT data (see Decisions, 2026-12-17). The "Recommended direction" below, which puts Brugada first and Long QT aside, no longer applies.
 
 ### Recommended direction
 
@@ -85,6 +93,13 @@ This is the initial working plan and should be revised after confirming the data
 - Keep a separate untouched test set for the final evaluation.
 - Treat the system as clinical decision support, not an autonomous diagnosis tool.
 
+**For our Long QT model (added 2026-12-17):**
+- Wave points: timing error in ms for QRS onset and T-wave end, compared with reference annotations (e.g. LUDB/ISP) where available.
+- QTc: error in ms against Miri's measured values in her PDF reports, per page and per patient. Check for a systematic offset (Noam found about 30 ms) and for overestimation (Miri's comment on Amit's tool).
+- Long QT yes/no: sensitivity and specificity per patient, using the 440 ms (men) and 460 ms (women) limits.
+- Type (LQT1 / LQT2 / LQT3 / other): accuracy per patient, with a confusion matrix.
+- Split by patient, as above. Members of the same family may need to stay on the same side of the split.
+
 ## Ideas
 
 <!-- Ideas for what to build or try. Add the date to each entry. -->
@@ -102,6 +117,22 @@ This is the initial working plan and should be revised after confirming the data
 - **Why:** two previous teams already trained Brugada models (and Amit also Long QT), so repeating that work would add little. Turning the results into a product the doctor uses is where we can contribute.
 - **Next:** decide what, and how much, of the previous projects to reuse (T3), after seeing what they deliver (T10, T12).
 - Pivot options considered before this decision were removed; the file `pivot_ideas.md` became `feature_ideas.md`.
+
+### 2026-12-17 — Our part is the Long QT model; one plugin for both models
+
+- **Context:** meeting at Rambam with Miri, Boaz, Elia & Einbar and Amit (`meeting_notes_2026-12-17_rambam.md`, transcript in `transcript_2026-12-17_rambam.md`). Boaz proposed building a plugin for Miri's existing Holter software (Spacelabs) instead of a separate app, and splitting the work between the two teams.
+- **Decision (agreed between the teams after the meeting):**
+  - **Yoav & Snir: the Long QT model.**
+  - **Elia & Einbar: the Spacelabs plugin** (reads the raw Holter data, writes our markings back so they show in Miri's viewer), and they **keep improving the Brugada model**.
+  - **Final product: one plugin** that includes both the Brugada model and the Long QT model.
+- **What our Long QT model must do (from Miri's requirements):**
+  1. Find the wave points of each beat: Q, R, S, T (at least QRS onset and T-wave end). The end of T is the hard part, especially in LQT2.
+  2. Measure QT, compute QTc (heart-rate corrected) and decide whether there is Long QT. Normal QTc is up to 440 ms for men and 460 ms for women after puberty; when sex is unknown, use the stricter limit.
+  3. Measure only at a stable heart rate between about 50 and 120 bpm (≤10 bpm change within a minute; Miri said both 50 and 55 as the lower bound). Take as many measurements as possible: more measurements give a better risk estimate.
+  4. Identify the morphology type: **LQT1** (broad T), **LQT2** (notched/bifid T), **LQT3** (long flat ST, then T), or **other**. These three cover ~95% of cases. The type is a property of the patient and shows in every beat.
+- **Data:** Miri will send her PDF reports with QTc measurements from 15 years of Holters, plus the matching Holter recordings, anonymized. Each PDF page has one QTc value and a time stamp into the Holter, and we may assume every beat on the page has about that QTc. Target: end of January 2027, maybe the first ~5 earlier.
+- **Starting points:** Amit's QT tool (measures QT/QTc in windows, picks the strictest lead, no type detection) and Noam & Itamar's wave segmentation and QT measurement (`docs/refs/Noam_project/`).
+- **Still to do:** confirm the split with Boaz. Yoav sends Miri the shared Drive link for the Long QT data (TODO T13).
 
 ## General notes
 

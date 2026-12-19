@@ -15,17 +15,23 @@
 
 - **Mony:** Laboratory administrator.
 - **Boaz Mizrachi:** Project instructor/mentor and a friend of the doctor; supervisor contact is listed above.
-- **The doctor:** A heart-disease specialist at Rambam Hospital. The project supports her work by helping classify heart diseases; it is not a substitute for clinical diagnosis.
+- **The doctor (Miri):** A heart-disease specialist at Rambam Hospital. The project supports her work by helping classify heart diseases; it is not a substitute for clinical diagnosis. She reviews about 10 Holters a day in the Spacelabs Holter software ("Sentinel"), sold in Israel by Ardon (owner: Alon).
 - Noam is a former student who worked on this project. His report and reference materials are in `docs/refs/Noam_project/`.
 - Noam used the public LUDB and ISP ECG databases for annotated wave-segmentation work. Their four target classes are P-wave, QRS complex, T-wave, and background. His report also describes a separate clinically annotated Brugada dataset from ISHNE/Rambam recordings.
 - The report confirms an approximately 30 ms QT/QTc measurement offset during clinical validation. Do not repeat the remembered 20 µs figure as fact without verifying it.
-- Boaz indicated that classified Long QT data may not exist. Confirm this with the doctor before assuming it is available. Brugada is currently the more important clinical priority, although Long QT may be technically easier.
-- **Previous projects:** two earlier projects on this same problem are finished: **Amit** (trained models to identify Brugada and Long QT) and **Einbar & Eliah** (trained models to identify Brugada). Their work is to be added to the repository (see `docs/planning/TODO.md`, T12).
-- **Project direction (decided with Boaz on 2026-12-12):** no pivot. Build on the previous projects, improve what's needed, add features, and deliver a complete product that the doctor (Miri) will use. The emphasis is on the product and client side, with less heavy R&D. Details are in `docs/planning/project_plans.md` ("Decisions"); candidate features are in `docs/planning/feature_ideas.md`.
+- **Long QT data (updated 2026-12-17):** Miri will supply labeled Long QT data: her PDF reports with QTc measurements from 15 years of Holters, plus the matching Holter recordings, anonymized. Target: end of January 2027.
+- **Previous projects:** two earlier projects on this same problem are finished: **Amit** (trained models to identify Brugada and a QT/QTc measurement tool) and **Einbar & Eliah** (trained models to identify Brugada). Their work is to be added to the repository (see `docs/planning/TODO.md`, T12).
+- **Project direction (decided with Boaz on 2026-12-12):** no pivot. Build on the previous projects, improve what's needed, add features, and deliver a complete product that the doctor (Miri) will use.
+- **Our part: the Long QT model (agreed 2026-12-17).** Yoav & Snir build the Long QT model. Einbar & Eliah build the plugin for the Spacelabs software and keep improving the Brugada model. The final product is **one plugin** that includes both models. Details and requirements are in `docs/planning/project_plans.md` ("Decisions", 2026-12-17) and `docs/planning/meeting_notes_2026-12-17_rambam.md`.
 
 ## Intended system
 
-The project will deliver a complete product, built on the previous projects' models, to help a cardiac specialist assess whether a patient may be predisposed to a specific heart disease. The system is intended to support clinical specialists; it is not a replacement for medical diagnosis.
+One plugin for Miri's existing Holter software (Spacelabs). It reads the raw Holter data and writes markings back, so they show in her normal viewer. It contains two models:
+
+- **Brugada model** (Einbar & Eliah): detects Brugada beats and reports the burden.
+- **Long QT model (ours):** finds the Q, R, S and T points of each beat, measures QT and QTc at a stable heart rate (about 50–120 bpm), decides whether there is Long QT, and identifies the type (LQT1, LQT2, LQT3 or other).
+
+The system supports clinical specialists; it is not a replacement for medical diagnosis.
 
 ## Confirmed dataset labels (2026-11-23)
 
@@ -33,7 +39,7 @@ The project will deliver a complete product, built on the previous projects' mod
 - `data/raw/BS_HL/` contains Brugada syndrome recordings and is the positive class for the Brugada task.
 - The two Long QT files are stored outside the repository in `C:\\Users\\snirc\\OneDrive - Technion\\Noam Gouldman's files - final - with database\\Data\\raw_data\\LQT_TEST_N`. This dataset is too small for training a Long QT classifier and must remain separate from the Brugada normal and disease classes.
 
-The primary task is binary Brugada classification. Long QT data is exploratory only unless additional clinically labeled recordings become available.
+These Brugada folders serve the Brugada model (Einbar & Eliah's part). Our Long QT model will use the new Long QT data from Miri (see above); the two Long QT files found so far are only for format inspection and pipeline testing.
 
 ## Repository organization
 

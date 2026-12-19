@@ -16,29 +16,32 @@ When a task is done, set its Status to [x], add the completion date to Notes, an
 ### T3. PDR presentation on 2026-12-21
 - **Status:** [ ]
 - **Priority:** High
-- **Notes:**
+- **Notes:** 2026-12-19: present the new goal: our part is the Long QT model (wave points, QT/QTc, Long QT yes/no, type 1/2/3/other), inside one plugin for Miri's Spacelabs software that also holds Einbar & Eliah's Brugada model. Requirements and data plan are in `project_plans.md` ("Decisions", 2026-12-17). Use the PDR template in `docs/lab_docs/presentations tampltes/`.
 
 ### T4. Get access to a gpu station and move the data there.
 - **Status:** [~]
 - **Priority:** High
 - **Notes:** - waiting for Mony's answer. waiting for 
 
-### T10. Prepare for the meeting with Miri
-- **Status:** [ ]
-- **Priority:** High
-- **Description:** Finish the questions in `docs/planning/questions.md` before meeting Miri, schedule an appointment with Amit, and speak again with Einbar (former student).
-- **Subtasks:**
-  - [ ] Get access to Einbar & Eliah's and Amit's lab computers.
-  - [ ] Ask them what they're going to present (what their final product includes).
-  - [ ] Prepare questions for Miri (in `docs/planning/questions.md`).
-- **Notes:** The current reported data count is 12 Long QT recordings compared with 120 Brugada recordings, and the Brugada recordings appear to be Type 1 only. Validate the counts, labels, Brugada type, and patient-level independence before making a final project decision.
-
 ### T12. Add all previous projects to the repository
 - **Status:** [ ]
 - **Priority:** High
 - **Description:** Add Amit's and Einbar & Eliah's projects (code, trained models, reports, presentations) to the repository, e.g. under `docs/refs/`, like Noam's project.
-- **Notes:** Einbar & Eliah's lab documents (presentations etc.) are in Google Drive: https://drive.google.com/drive/folders/1M0PiNCct38L4ng0r_aggRQ4rRIHcGK0_. Their code and models depend on access to their lab computers (T10). Follow the data rules: no patient data in Git (keep it ignored, as with Noam's `data/` folder), and use Git LFS for large files such as model weights.
+- **Notes:** Einbar & Eliah's lab documents (presentations etc.) are in Google Drive: https://drive.google.com/drive/folders/1M0PiNCct38L4ng0r_aggRQ4rRIHcGK0_. Their code and models depend on access to their lab computers. 2026-12-19: the previous teams offered to share their Git repos with our GitHub accounts (`yoavGT`, `snir2121`). Priority for us: Amit's QT tool and Noam's segmentation (Long QT starting points). Follow the data rules: no patient data in Git (keep it ignored, as with Noam's `data/` folder), and use Git LFS for large files such as model weights.
 
+### T13. Send Miri a shared Drive link for the Long QT data
+- **Status:** [ ]
+- **Priority:** High
+- **Owner:** Yoav
+- **Description:** Create a shared Google Drive folder and send Miri the link, so she can upload her Long QT PDF reports and the matching Holter recordings (anonymized). The old shared Drive was Noam's, and he has graduated.
+- **Notes:** Agreed at the Rambam meeting, 2026-12-17. Miri's target for the data is end of January 2027, maybe the first ~5 earlier. Keep the folder private (only us and Miri), since it will hold patient data. Don't sync it into the Git repo.
+
+### T14. Study the Long QT starting points
+- **Status:** [ ]
+- **Priority:** High
+- **Owner:** Yoav & Snir
+- **Description:** Go over Amit's QT tool and Noam & Itamar's wave segmentation and QT measurement (`docs/refs/Noam_project/`): what they detect (Q, R, S, T points), how accurate they are, and what's missing for our Long QT model (type classification, heart-rate rules). Run them on the two Long QT example files.
+- **Notes:** Added 2026-12-19. Needs Amit's code (T12). See ideas 16–21 in `feature_ideas.md`.
 
 ## Done
 
@@ -65,3 +68,13 @@ When a task is done, set its Status to [x], add the completion date to Notes, an
 - **Priority:** High
 - **Description:** Ask the doctor whether classified Long QT samples are available; Boaz indicated that they may not be.
 - **Notes:** The project priority is currently Brugada, but this determines whether a Long QT classifier is feasible. Done 2026-12-12: there are 2 classified data samples with Long QT, stored locally on Snir's PC.
+
+### T10. Prepare for the meeting with Miri
+- **Status:** [x]
+- **Priority:** High
+- **Description:** Finish the questions in `docs/planning/questions.md` before meeting Miri, schedule an appointment with Amit, and speak again with Einbar (former student).
+- **Subtasks:**
+  - [ ] Get access to Einbar & Eliah's and Amit's lab computers.
+  - [ ] Ask them what they're going to present (what their final product includes).
+  - [x] Prepare questions for Miri (in `docs/planning/questions.md`).
+- **Notes:** Done 2026-12-17: the meeting with Miri, Boaz, Einbar & Eliah and Amit took place at Rambam (see `meeting_notes_2026-12-17_rambam.md`). Access to the previous teams' work moved to T12.

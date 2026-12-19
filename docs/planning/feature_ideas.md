@@ -6,11 +6,14 @@ Nothing here is decided. Decisions go in project_plans.md ("Decisions"); tasks g
 When an idea is dropped or chosen, note it here with the date rather than deleting it.
 History: started 2026-11-30 as pivot_ideas.md. Renamed and rewritten 2026-12-12, after the decision not to pivot:
 the pivots were removed and only features of the product remain. Ideas 5 and 6 added 2026-12-12 (later ideas renumbered).
+Ideas 16–21 (Long QT, our part) added 2026-12-17, after the work split with Einbar & Eliah.
 -->
 
 ## Context
 
-On 2026-12-12 we decided with Boaz **not to pivot** (see "Decisions" in `project_plans.md`). We will build on the two previous projects (Amit's, and Einbar & Eliah's), improve what's needed, add features, and deliver a complete product that the doctor (Miri) will use. The emphasis is on the product and the client, with less heavy R&D. Features that need some R&D, such as model improvements, are still welcome.
+> **Update 2026-12-17:** our part is now the **Long QT model**. Einbar & Eliah build the Spacelabs plugin and keep improving the Brugada model, and the final product is one plugin with both models (see "Decisions", 2026-12-17, in `project_plans.md`). Our own ideas are in the new section **"Long QT model (our part)"** (ideas 16–21). Ideas 1–15 were written for a Brugada product. The Brugada-specific ones (3, 7–10, 12, 14, 15) now belong to Einbar & Eliah, and we can suggest them to them. Ideas 4–6, 11 and 13 also apply to Long QT and are noted there.
+
+On 2026-12-12 we decided with Boaz **not to pivot** (see "Decisions" in `project_plans.md`). We will build on the previous projects, improve what's needed, add features, and deliver a complete product that the doctor (Miri) will use.
 
 So every idea below is judged mainly by: **does it make the product more useful to Miri, and can we build it on top of what the previous teams delivered?**
 
@@ -171,6 +174,60 @@ Each idea lists what it is, why it helps, how, and how much R&D it needs.
 
 ---
 
+## Long QT model (our part, added 2026-12-17)
+
+Requirements come from Miri at the 2026-12-17 meeting (see `meeting_notes_2026-12-17_rambam.md`, section 5). Ideas 11 (beat the 128 Hz limit) and 13 (how much monitoring is needed) apply here too.
+
+### 16. Wave-point detection per beat (the base of everything else)
+
+**What:** For every beat, find QRS onset, the Q, R and S points, and the T-wave end. Start from Noam & Itamar's segmentation and Amit's QT tool, and compare them on the same data.
+
+**Why:** QT, QTc and the type all depend on it. Miri says the T-wave end is the hard part, especially in LQT2 (notched T) and in patients on medication.
+
+**R&D:** medium. **Product value:** high (required).
+
+### 17. Many QTc measurements over 24 hours, not 10 by hand
+
+**What:** Measure QTc on every valid beat or window: heart rate between ~50 and 120 bpm, stable (≤10 bpm change within a minute), not noisy. Report the distribution: median QTc, QTc per heart-rate band, and the share of time above the limit. Show it as a QTc-vs-heart-rate plot.
+
+**Why:** Miri does about 10 measurements by hand. She said many more measurements give a better risk estimate, which is the tool's main value for Long QT.
+
+**R&D:** low to medium. **Product value:** high.
+
+### 18. Learn from Miri's PDF reports (weak labels)
+
+**What:** Use her 15 years of PDF reports as labels. Each page gives one QTc at a known time in the Holter, and we may assume every beat on the page has about that QTc. Train or calibrate the QT measurement so that its average on the page matches her number.
+
+**Why:** it's a large labeled dataset that costs Miri almost no new work, because the measurements already exist.
+
+**R&D:** medium. **Product value:** high. Needs reading the time stamp and QTc value from each PDF page, and lining the strip up with the Holter.
+
+### 19. Long QT type classification (LQT1 / LQT2 / LQT3 / other)
+
+**What:** Classify the T-wave morphology: broad T (LQT1), notched or bifid T (LQT2), long flat ST then T (LQT3), else "other". Since the type is a property of the patient and shows in every beat, classify per beat and combine over the recording for one answer per patient, with a confidence.
+
+**Why:** Miri asked for it. Amit's tool doesn't do it.
+
+**R&D:** medium to high. Depends on how many labeled patients of each type we get. **Product value:** high.
+
+### 20. Show the measurement points in Miri's viewer
+
+**What:** Through the plugin, mark where the model measured: QRS onset and T-wave end, with the QTc value. Miri can confirm a measurement or drag the point, and her corrections become training labels. Boaz suggested this at the meeting [1:09].
+
+**Why:** she can check the tool in seconds, and it builds trust. It needs the output format agreed with Einbar & Eliah (the plugin team).
+
+**R&D:** low (for us). **Product value:** high.
+
+### 21. Choose the QT correction formula with Miri
+
+**What:** Implement the formula Miri uses in her Excel sheet (to confirm which one, probably Bazett), and maybe show Fridericia as well, since Bazett is known to over-correct at high heart rates.
+
+**Why:** our QTc must match her numbers to be comparable with her reports.
+
+**R&D:** low. **Product value:** medium.
+
+---
+
 ## Summary
 
 | # | Feature | Group | R&D | Product value |
@@ -190,13 +247,20 @@ Each idea lists what it is, why it helps, how, and how much R&D it needs.
 | 13 | How much monitoring is needed | Study | Low | Medium |
 | 14 | Short vs. long review windows | Study | Low | Medium |
 | 15 | When does Brugada appear | Study | Low–Med | Medium |
+| 16 | Wave-point detection per beat | Long QT (ours) | Medium | High |
+| 17 | Many QTc measurements over 24 h | Long QT (ours) | Low–Med | High |
+| 18 | Learn from Miri's PDF reports | Long QT (ours) | Medium | High |
+| 19 | Long QT type classification | Long QT (ours) | Med–High | High |
+| 20 | Show measurement points in Miri's viewer | Long QT (ours) | Low | High |
+| 21 | Choose the QT correction formula | Long QT (ours) | Low | Medium |
 
-A natural order: 1 → 2 → 4 + 5 → 6 → 3, with 7 alongside, then model improvements (8, 9) and studies as time allows.
+Order for our part: 16 → 21 → 17 → 18 → 19, with 20 once the plugin's output format is agreed. Ideas 1–15 (Brugada product) were ordered 1 → 2 → 4 + 5 → 6 → 3; they are now Einbar & Eliah's to decide.
 
 ## Questions to settle
 
-- What exactly did each previous team deliver (models, code, GUI, results), and what will they present? (T10)
-- What does Miri want the product to show, and what thresholds define scores 1, 2 and 3?
-- Where should the boundaries between high, medium and low confidence be? (Idea 6)
-- Is Long QT part of the product, given Amit's model and the small amount of Long QT data we found?
-- Which channels are standard leads and which are high leads? (Idea 10)
+- What exactly did each previous team deliver (models, code, GUI, results)? (T12)
+- ~~Is Long QT part of the product?~~ Yes, answered 2026-12-17: it's our part.
+- Which QT correction formula does Miri use, and in which leads does she measure? (Idea 21)
+- How many patients of each Long QT type will we have, and where do the type labels come from? (Idea 19)
+- What format does the plugin accept for our markings? (Idea 20, with Einbar & Eliah)
+- For Einbar & Eliah, if they take ideas 4 and 6: what thresholds define scores 1, 2 and 3, and the high / medium / low confidence categories?
