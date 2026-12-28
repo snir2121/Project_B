@@ -5,7 +5,7 @@ Code: `src/longqt/`. Test: `tests/benchmark_public.py`. Public data was used for
 
 ## Main points
 
-1. **Clear gain on flat and notched T waves and on long QT**, which were our weak spots. Small gain on normal ones.
+1. **Clear gain on flat and notched T waves**, our weak spots, and a small gain on normal ones. On long QT it is **mixed**: better in the largest group (123 ECGs of 6 people), worse in the few LUDB and QTDB cases (14 people).
 2. **Fewer leads work better**, and one or two leads can now get high confidence.
 3. **Averaging the whole stable minute** makes Holter results more repeatable.
 4. **The existing network did not help.** It measures long QT too short, so we left it out.
@@ -33,9 +33,48 @@ The method was fixed before these numbers were computed.
 **Read these with care**
 - **Few people.** The notched ECGs come from 3 people in total and the flat ones from 11 (design and test halves together). Many ECGs of one person are not independent tests.
 - **Healthy volunteers on drugs**, not Long QT patients.
-- **Not better everywhere.** On LUDB with 12 leads, the high-confidence error went from 7.2 to 8.3 ms. On ECGDMMLD normal T with II+V5 it went from 8.8 to 9.3 ms.
+- **Not better everywhere.** QT of 460 ms or more got worse in LUDB (3 people, 31.0 to 38.9 ms) and QTDB (11 people, 13.0 to 16.9 ms). All groups that got worse are marked in the full table below.
+- **High confidence on LUDB went from 7.2 to 8.3 ms.** On the 72 ECGs that both versions trust, it is 7.2 and 7.4 ms. Most of the rise comes from 4 ECGs that became high confidence, with an average error of 25 ms (one is 56 ms). Version 1 doubted them because odd and even beats gave different answers. Now the answers agree, but agreeing is not the same as being right. The doctors' own leads differ by 72-100 ms in these 4.
 - **Worst group:** 5 ECGs of one person with a flat T and QT of 460 ms or more, measured about 42 ms too short.
-- LUDB and QTDB were already scored with version 1, so they are not fully blind.
+- LUDB and QTDB were already scored with version 1, so they are not fully blind. We have now also looked at single LUDB test ECGs, so a next version needs a new test set.
+
+## Full table
+
+Average error in ms. V1 and V2 are our two versions. In brackets: how many ECGs were measured, if not all, or how many got high confidence. ▲ = V2 is worse than V1 over all ECGs.
+
+| Data | T wave | Leads | ECGs / people | Amit | V1 all | V1 high | V2 all | V2 high | V2 all, within 20 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| LUDB | all | 12 | 83 / 83 | 20.7 | 11.9 | 7.2 (73) | 9.7 | 8.3 (76) | 87% |
+| LUDB | all | II+V5 | 83 / 83 | 23.6 (77) | 21.5 | 15.2 (66) | 16.7 | 10.6 (64) | 73% |
+| LUDB | all | II | 83 / 83 | 19.7 (63) | 28.2 (81) | none | 22.0 (82) | 12.5 (60) | 72% |
+| LUDB | QT ≥ 460 ms | 12 | 3 / 3 | 15.7 | 31.0 | 12.1 (1) | 38.9 ▲ | 40.8 (2) | 0% |
+| LUDB | QT ≥ 460 ms | II+V5 | 3 / 3 | 36.7 (2) | 58.6 | none | 79.0 ▲ | 71.7 (1) | 0% |
+| LUDB | QT ≥ 460 ms | II | 3 / 3 | 42.0 (1) | 83.9 | none | 60.7 | 68.4 (1) | 0% |
+| QTDB | all | 2 | 39 / 39 | 21.0 (30) | 35.5 (38) | 22.2 (25) | 22.3 (37) | 9.5 (20) | 76% |
+| QTDB | all | 1 | 39 / 39 | 21.9 (24) | 36.3 (38) | none | 30.2 | 13.5 (28) | 64% |
+| QTDB | QT ≥ 460 ms | 2 | 11 / 11 | 23.4 (8) | 13.0 | 9.7 (7) | 16.9 ▲ | 11.4 (5) | 64% |
+| QTDB | QT ≥ 460 ms | 1 | 11 / 11 | 27.9 (6) | 20.6 (10) | none | 26.1 ▲ | 16.5 (6) | 64% |
+| ECGRDVQ | normal | 12 | 2340 / 11 | 9.9 | 6.7 | 6.7 (2324) | 6.1 | 6.1 (2322) | 100% |
+| ECGRDVQ | normal | II+V5 | 2340 / 11 | 13.8 (2255) | 6.2 | 6.2 (2281) | 5.5 | 5.4 (2295) | 100% |
+| ECGRDVQ | normal | II | 2340 / 11 | 10.2 (1841) | 8.3 | none | 7.9 | 7.6 (2268) | 98% |
+| ECGRDVQ | flat | 12 | 176 / 2 | 33.7 | 16.1 | 12.3 (141) | 10.8 | 8.2 (150) | 81% |
+| ECGRDVQ | flat | II+V5 | 176 / 2 | 23.8 (122) | 11.8 | 9.6 (124) | 6.8 (172) | 5.5 (122) | 92% |
+| ECGRDVQ | flat | II | 176 / 2 | 32.6 (21) | 16.2 (175) | none | 17.7 (174) ▲ | 9.7 (62) | 76% |
+| ECGRDVQ | notched | 12 | 24 / 1 | 32.4 | 25.9 | 20.2 (14) | 13.5 | 10.5 (15) | 79% |
+| ECGRDVQ | notched | II+V5 | 24 / 1 | 6.6 (1) | 40.1 | 20.3 (12) | 11.7 | 10.4 (13) | 92% |
+| ECGRDVQ | notched | II | 24 / 1 | none | 47.6 | none | 16.3 | 10.1 (6) | 88% |
+| ECGRDVQ | QT ≥ 460 ms | 12 | 123 / 6 | 32.1 | 19.9 | 14.2 (94) | 13.5 | 9.9 (90) | 74% |
+| ECGRDVQ | QT ≥ 460 ms | II+V5 | 123 / 6 | 20.4 (78) | 19.2 | 13.6 (71) | 9.3 (120) | 8.4 (68) | 88% |
+| ECGRDVQ | QT ≥ 460 ms | II | 123 / 6 | 15.6 (51) | 27.0 (122) | none | 19.4 (121) | 11.6 (63) | 73% |
+| ECGDMMLD | normal | 12 | 297 / 11 | 20.6 (296) | 5.7 | 5.7 (296) | 5.0 | 4.5 (296) | 99% |
+| ECGDMMLD | normal | II+V5 | 297 / 11 | 20.7 (289) | 8.8 | 8.4 (295) | 9.3 ▲ | 9.3 (296) | 94% |
+| ECGDMMLD | normal | II | 297 / 11 | 18.1 (254) | 9.5 | none | 8.8 | 8.8 (295) | 95% |
+| ECGDMMLD | flat | 12 | 78 / 3 | 37.0 | 24.9 | 22.0 (73) | 18.1 | 15.8 (73) | 76% |
+| ECGDMMLD | flat | II+V5 | 78 / 3 | 26.7 (54) | 28.0 | 24.1 (68) | 20.5 | 17.9 (66) | 56% |
+| ECGDMMLD | flat | II | 78 / 3 | 14.6 (24) | 26.4 (77) | none | 18.0 (77) | 14.6 (61) | 69% |
+| ECGDMMLD | QT ≥ 460 ms | 12 | 5 / 1 | 56.2 | 43.5 | 39.8 (2) | 42.0 | 37.6 (3) | 0% |
+| ECGDMMLD | QT ≥ 460 ms | II+V5 | 5 / 1 | 17.2 (3) | 37.6 | none | 22.9 | 37.1 (1) | 40% |
+| ECGDMMLD | QT ≥ 460 ms | II | 5 / 1 | 18.3 (1) | 50.0 | none | 35.4 | 37.9 (1) | 20% |
 
 ## What we changed
 
