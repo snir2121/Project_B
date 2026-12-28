@@ -58,7 +58,7 @@ When a task is done, set its Status to [x], add the completion date to Notes, an
 ### T17. Decide how to measure the wave-point error
 - **Status:** [ ]
 - **Priority:** Medium
-- **Description:** We use no public databases, and the Rambam data has no marked wave points. Option: mark a small set of beats ourselves and ask Miri to spot-check them.
+- **Description:** The Rambam data has no marked wave points. Test on public annotated data (allowed for testing only, 2026-12-28), and also mark a small set of Rambam beats ourselves and ask Miri to spot-check them.
 - **Notes:** Added 2026-12-28. See `project_plans.md`, "Evaluation requirements".
 
 ### T18. Design the type classifier (before the midterm)

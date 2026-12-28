@@ -108,7 +108,7 @@ Calibration and the type classifier depend on Miri's labeled data (expected end 
 - Treat the system as clinical decision support, not an autonomous diagnosis tool.
 
 **For our Long QT model (added 2026-12-17):**
-- Wave points: timing error in ms for QRS onset and T-wave end, on Rambam recordings only (no public databases; see Decisions, 2026-12-20). The Rambam data has no marked wave points, so we still need to decide what to compare with, e.g. a small set of beats we mark ourselves and Miri spot-checks.
+- Wave points: timing error in ms for QRS onset and T-wave end, first on public annotated data at 128 Hz (testing only; see Decisions, 2026-12-28). The Rambam data has no marked wave points, so for our own Holters we still need a reference, e.g. a small set of beats we mark ourselves and Miri spot-checks.
 - QTc: error in ms against Miri's measured values in her PDF reports, per page and per patient. Check for a systematic offset (Noam found about 30 ms) and for overestimation (Miri's comment on Amit's tool).
 - Long QT yes/no: sensitivity and specificity per patient, using the 440 ms (men) and 460 ms (women) limits.
 - Type (LQT1 / LQT2 / LQT3 / other): accuracy per patient, with a confusion matrix.
@@ -153,11 +153,19 @@ Calibration and the type classifier depend on Miri's labeled data (expected end 
 - **Decision:** we will not use public ECG databases (e.g. LUDB, QT Database) for training or evaluation. We use the Rambam Holters we already have (Brugada and normal) and Miri's Long QT data, expected at the end of January 2027.
 - **Consequence:** until Miri's data arrives we have no reference values for wave points or QTc. Before then we can only run sanity checks, e.g. that QTc of the normal patients falls in the normal range.
 - **Open:** how to measure the wave-point error in ms (see Evaluation requirements).
+- **Changed 2026-12-28:** public databases are allowed **for testing only**, not for training our models (see the next decision).
 
 ### 2026-12-28 — Aim to finish by the end of March 2027
 
 - **Decision:** our goal for the final presentation and report is the end of March 2027, as in the PDR timeline. The official deadline is 2027-05-23, which leaves about 8 weeks of margin.
 - **Main risk:** calibration and the type classifier depend on Miri's data, so a delay past the end of January directly affects this goal.
+
+### 2026-12-28 — Public data is allowed for testing only
+
+- **Decision (Yoav; Snir still to confirm):** we may use public databases with marked wave points (e.g. LUDB, QT Database) to **test** our wave-point detection. We don't train our own models on them.
+- **Why:** they are the only trusted marked T-wave ends we can get before Miri's data arrives.
+- **Limits:** results on public data don't replace testing on Rambam Holters against Miri's values. Downsample them to 128 Hz to match the Holters.
+- Noam's network was trained on public data. We may test it, but it must not be tested on records it was trained on.
 
 ## General notes
 
