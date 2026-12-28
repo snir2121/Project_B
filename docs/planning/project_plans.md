@@ -29,6 +29,7 @@ When adding an entry to "Ideas", "Decisions" or "General notes", include the dat
 Two previous projects worked on this same problem, and both are finished. Each did what our original plan was: trained models to identify Brugada.
 
 - **Amit:** trained models to identify Brugada, and built a QT tool: it measures QT/QTc automatically in windows, picks the strictest lead, and uses the stricter threshold when sex is unknown. It does not identify the Long QT type. Miri (2026-12-17): looks fine, maybe slight QT overestimation. **This is a main starting point for our Long QT model.**
+  - **From his repo (read 2026-12-28; https://github.com/Amit-Lotan/AI-ECG-analyzer-, private, don't copy into ours):** the QT rule takes the median beat per 10 s, a tangent T-wave end, the longest agreeing lead, and Bazett. He reports a mean QTc error of 17.4 ms, but only against 10 values from the two unverified `LQT_TEST_N` recordings, so his real accuracy is unknown. He also has a QT neural network, which misses high QTc values, so he uses it only as a cross-check. Nothing was tested on real Long QT patients.
 - **Einbar & Eliah:** trained models to identify Brugada (96.2% per-beat accuracy, AUROC 0.99 on the test set, as presented 2026-12-17). From 2026-12-17 they build the Spacelabs plugin and keep improving the Brugada model. Their lab documents (presentations etc.) are in this Google Drive folder: https://drive.google.com/drive/folders/1M0PiNCct38L4ng0r_aggRQ4rRIHcGK0_
 - **Noam & Itamar** (`docs/refs/Noam_project/`): wave segmentation (P / QRS / T), QT measurement, and Brugada window extraction, without a Brugada classifier. **Also a starting point for our Long QT model.** Their relation to the two projects above is not yet clear.
 
@@ -45,9 +46,9 @@ The current clinical dataset interpretation, confirmed by the project team on 20
 
 - `data/raw/Brugada_N_HL/`: normal/control Holter recordings without Brugada syndrome; use as the negative class.
 - `data/raw/BS_HL/`: Holter recordings from patients with Brugada syndrome; use as the positive class.
-- `C:\\Users\\snirc\\OneDrive - Technion\\Noam Gouldman's files - final - with database\\Data\\raw_data\\LQT_TEST_N`: local folder containing the two Long QT files that were found. This is not part of the Brugada classification dataset.
+- `C:\\Users\\snirc\\OneDrive - Technion\\Noam Gouldman's files - final - with database\\Data\\raw_data\\LQT_TEST_N`: local folder with two recordings that we first took for Long QT cases. **Unverified (2026-12-28):** Miri said she had not given any Long QT data before, so their source is unknown. Don't use them, or the QTc values stored with them, to train or measure accuracy. Not part of the Brugada classification dataset.
 
-The Brugada task is binary classification: normal/control versus Brugada syndrome. Since 2026-12-17 that task belongs to Einbar & Eliah. The two Long QT files are insufficient for training a Long QT model and should be treated as exploratory data for format inspection, pipeline testing, or QT-measurement demonstrations only. They must not be silently included in either Brugada class.
+The Brugada task is binary classification: normal/control versus Brugada syndrome. Since 2026-12-17 that task belongs to Einbar & Eliah. The two `LQT_TEST_N` files are unverified and may be used only to check that code runs. They must not be silently included in either Brugada class.
 
 **Long QT data (coming, 2026-12-17):** Miri will send her PDF reports plus the matching Holter recordings, anonymized, through a shared Drive (T13). Target: end of January 2027, maybe the first ~5 earlier.
 - Each PDF is linked to its Holter by patient code and recording date. Each measured strip has a time stamp into the Holter.
@@ -70,7 +71,7 @@ Updated 2026-12-28 to match the PDR (`docs/presentations_and_reports/PDR_11085_L
 
 1. **Clean and analyze the signal:** band-pass filter, baseline removal, R-peak detection and wavelet transform. Keep only windows with a stable heart rate (50–120 bpm, ≤10 bpm change per minute).
 2. **Find the wave points:** wavelet-based detection of QRS onset, Q, R, S and T-wave end on every beat. Builds on the previous projects' segmentation, with the focus on a more precise T-wave end.
-3. **Measure QT and QTc:** QRS onset to T-wave end on every beat, median per stable window, compared with the 440/460 ms limits. Formula: Bazett, still to confirm with Miri.
+3. **Measure QT and QTc:** QRS onset to T-wave end on every beat, median per stable window, compared with the 440/460 ms limits. Formula: Bazett (Miri's rule, according to Amit's documentation).
 4. **Classify the type:** 1D CNN on median beats from all leads, combined into one answer per patient (LQT1, LQT2, LQT3 or other). Baseline for comparison: T-wave features with gradient boosting.
 
 ### Targets (as presented in the PDR deck)
@@ -86,9 +87,9 @@ These are our own targets. Boaz and Miri have not confirmed them, as far as this
 
 | Phase | Dates |
 |---|---|
-| Setup and signal pipeline | Dec 21 – Jan 20 |
+| Setup and signal pipeline | Dec 21 – Jan 11 (the PDR deck says Jan 20) |
 | Wave-point detection | Jan 4 – Feb 1 |
-| **Midterm presentation** | **Jan 20, 2027** |
+| **Midterm presentation** | **Jan 11, 2027** (the PDR deck says Jan 20) |
 | Calibrate on Rambam data | Feb 1 – Mar 1 |
 | Type classifier (CNN and feature baseline) | Feb 15 – Mar 15 |
 | Plugin integration (with the Brugada team) | Mar 1 – end of March |
@@ -109,7 +110,7 @@ Calibration and the type classifier depend on Miri's labeled data (expected end 
 
 **For our Long QT model (added 2026-12-17):**
 - Wave points: timing error in ms for QRS onset and T-wave end, first on public annotated data at 128 Hz (testing only; see Decisions, 2026-12-28). The Rambam data has no marked wave points, so for our own Holters we still need a reference, e.g. a small set of beats we mark ourselves and Miri spot-checks.
-- QTc: error in ms against Miri's measured values in her PDF reports, per page and per patient. Check for a systematic offset (Noam found about 30 ms) and for overestimation (Miri's comment on Amit's tool).
+- QTc: error in ms against Miri's measured values in her PDF reports, per page and per patient. Check for a systematic offset (Noam found about 30 ms) and for overestimation (Miri's comment on Amit's tool). Run Amit's QT rule on the same data as the baseline; his published error is not a reliable number (see "Previous projects").
 - Long QT yes/no: sensitivity and specificity per patient, using the 440 ms (men) and 460 ms (women) limits.
 - Type (LQT1 / LQT2 / LQT3 / other): accuracy per patient, with a confusion matrix.
 - Split by patient, as above. Members of the same family may need to stay on the same side of the split.

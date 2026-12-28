@@ -20,7 +20,7 @@
 - Noam used the public LUDB and ISP ECG databases for annotated wave-segmentation work. Their four target classes are P-wave, QRS complex, T-wave, and background. His report also describes a separate clinically annotated Brugada dataset from ISHNE/Rambam recordings.
 - The report confirms an approximately 30 ms QT/QTc measurement offset during clinical validation. Do not repeat the remembered 20 µs figure as fact without verifying it.
 - **Long QT data (updated 2026-12-17):** Miri will supply labeled Long QT data: her PDF reports with QTc measurements from 15 years of Holters, plus the matching Holter recordings, anonymized. Target: end of January 2027.
-- **Previous projects:** two earlier projects on this same problem are finished: **Amit** (trained models to identify Brugada and a QT/QTc measurement tool) and **Einbar & Eliah** (trained models to identify Brugada). Their work is to be added to the repository (see `docs/planning/TODO.md`, T12).
+- **Previous projects:** two earlier projects on this same problem are finished: **Amit** (trained models to identify Brugada and a QT/QTc measurement tool) and **Einbar & Eliah** (trained models to identify Brugada). Their work is to be added to the repository (see `docs/planning/TODO.md`, T12). Exception: Amit's repo contains patient IDs and must stay private, so never copy its files into this repository.
 - **Project direction (decided with Boaz on 2026-12-12):** no pivot. Build on the previous projects, improve what's needed, add features, and deliver a complete product that the doctor (Miri) will use.
 - **Our part: the Long QT model (agreed 2026-12-17).** Yoav & Snir build the Long QT model. Einbar & Eliah build the plugin for the Spacelabs software and keep improving the Brugada model. The final product is **one plugin** that includes both models. Details and requirements are in `docs/planning/project_plans.md` ("Decisions", 2026-12-17) and `docs/planning/meeting_notes_2026-12-17_rambam.md`.
 - **Data and schedule (updated 2026-12-28):** we train on Rambam data only. Public ECG databases are allowed for testing only. Our goal is to finish by the end of March 2027 (official deadline: 2027-05-23). Method, targets and timeline are in `docs/planning/project_plans.md` ("Project plan").
@@ -38,9 +38,9 @@ The system supports clinical specialists; it is not a replacement for medical di
 
 - `data/raw/Brugada_N_HL/` contains normal/control recordings and is the negative class for the Brugada task.
 - `data/raw/BS_HL/` contains Brugada syndrome recordings and is the positive class for the Brugada task.
-- The two Long QT files are stored outside the repository in `C:\\Users\\snirc\\OneDrive - Technion\\Noam Gouldman's files - final - with database\\Data\\raw_data\\LQT_TEST_N`. This dataset is too small for training a Long QT classifier and must remain separate from the Brugada normal and disease classes.
+- The two `LQT_TEST_N` files (once described as Long QT, but their source is unverified: Miri said she had not given Long QT data before) are stored outside the repository in `C:\\Users\\snirc\\OneDrive - Technion\\Noam Gouldman's files - final - with database\\Data\\raw_data\\LQT_TEST_N`. This dataset is too small for training a Long QT classifier and must remain separate from the Brugada normal and disease classes.
 
-These Brugada folders serve the Brugada model (Einbar & Eliah's part). Our Long QT model will use the new Long QT data from Miri (see above); the two Long QT files found so far are only for format inspection and pipeline testing.
+These Brugada folders serve the Brugada model (Einbar & Eliah's part). Our Long QT model will use the new Long QT data from Miri (see above); the two `LQT_TEST_N` files are only for checking that code runs, never for training or accuracy.
 
 ## Repository organization
 

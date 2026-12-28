@@ -220,7 +220,7 @@ Requirements come from Miri at the 2026-12-17 meeting (see `meeting_notes_2026-1
 
 ### 21. Choose the QT correction formula with Miri
 
-**What:** Implement the formula Miri uses in her Excel sheet (to confirm which one, probably Bazett), and maybe show Fridericia as well, since Bazett is known to over-correct at high heart rates.
+**What:** Implement the formula Miri uses in her Excel sheet (Bazett, according to Amit's documentation), and maybe show Fridericia as well, since Bazett is known to over-correct at high heart rates.
 
 **Why:** our QTc must match her numbers to be comparable with her reports.
 
@@ -260,7 +260,7 @@ Order for our part: 16 → 21 → 17 → 18 → 19, with 20 once the plugin's ou
 
 - What exactly did each previous team deliver (models, code, GUI, results)? (T12)
 - ~~Is Long QT part of the product?~~ Yes, answered 2026-12-17: it's our part.
-- Which QT correction formula does Miri use, and in which leads does she measure? (Idea 21)
+- ~~Which QT correction formula does Miri use?~~ Bazett, on all 12 leads (from Amit's documentation, 2026-12-28).
 - How many patients of each Long QT type will we have, and where do the type labels come from? (Idea 19)
 - What format does the plugin accept for our markings? (Idea 20, with Einbar & Eliah)
 - For Einbar & Eliah, if they take ideas 4 and 6: what thresholds define scores 1, 2 and 3, and the high / medium / low confidence categories?
