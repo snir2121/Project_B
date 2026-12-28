@@ -47,7 +47,20 @@ When a task is done, set its Status to [x], add the completion date to Notes, an
 - **Status:** [~]
 - **Priority:** Medium
 - **Description:** The Rambam data has no marked wave points. Test on public annotated data (allowed for testing only, 2026-12-28), and also mark a small set of Rambam beats ourselves and ask Miri to spot-check them.
-- **Notes:** Added 2026-12-28. See `project_plans.md`, "Evaluation requirements". The 12 QTc values stored with the two `LQT_TEST_N` recordings are unverified, so don't use them as a reference. 2026-12-28: public-data test is ready (`tests/benchmark_public.py`). Mean QT error on the 83 LUDB records not used for design: Amit 20.7 ms, ours 11.9 ms, ours at high confidence 7.2 ms (73 of 83 records). On QTDB (2 leads only, 82 records): Amit 30.2 ms on the 67 he measures, ours 33.2 ms on 81, ours at high confidence 20.0 ms on 56. Still to do: mark Rambam beats for Miri to check. None of this shows accuracy on Long QT patients. 2026-12-28, second version: added two drug-study databases with flat and notched T waves. On the 123 test ECGs with QT of 460 ms or more: Amit 32.1 ms, first version 19.9 ms, second version 13.5 ms.
+- **Notes:** Added 2026-12-28. See `project_plans.md`, "Evaluation requirements". The 12 QTc values stored with the two `LQT_TEST_N` recordings are unverified, so don't use them as a reference. 2026-12-28: public-data test is ready (`tests/benchmark_public.py`). Mean QT error on the 83 LUDB records not used for design: Amit 20.7 ms, ours 11.9 ms, ours at high confidence 7.2 ms (73 of 83 records). On QTDB (2 leads only, 82 records): Amit 30.2 ms on the 67 he measures, ours 33.2 ms on 81, ours at high confidence 20.0 ms on 56. Still to do: mark Rambam beats for Miri to check. None of this shows accuracy on Long QT patients. 2026-12-28, second version: added two drug-study databases with flat and notched T waves. On the 123 test ECGs with QT of 460 ms or more: Amit 32.1 ms, first version 19.9 ms, second version 13.5 ms. Third version: better with one or two leads, about the same with 12 leads (14.4 ms on the same 123 ECGs), see `docs/research/qt_improvement/results_v3.md`. Fourth version (current code): combines the three, adds Miri's rules and fixes seven bugs (`results_v4.md`); 13.1 ms on the same 123 ECGs. All public test halves are now used, so a final score needs new test data.
+
+### T20. Reach 90% sensitivity and specificity for Long QT (top priority)
+- **Status:** [~]
+- **Priority:** High
+- **Owner:** Yoav & Snir
+- **Description:** Version 4 finds 80% of the public ECGs with QTc above 460 ms, and is right on 97% of the others. The PDR target is 90% for both.
+- **Subtasks:**
+  - [ ] Mark 20-30 beats of our own Holters with Miri, including small T waves, and compare our T end with hers.
+  - [ ] Fix the bias: long QT is measured about 8 ms too short, mostly with a small T wave.
+  - [ ] Decide yes/no per patient from all the windows of a Holter, not per ECG.
+  - [ ] Use the T-wave shape as well, since Miri said Long QT is possible with a normal QTc.
+  - [ ] Measure the final score on new data (Miri's labelled patients, expected late January 2027).
+- **Notes:** Added 2026-12-28 (from Yoav: this is the current top priority). No more tuning on the public ECGs, since all of them have been used. See `docs/research/qt_improvement/results_v4.md`, "Detecting long QT".
 
 ### T18. Design the type classifier (before the midterm)
 - **Status:** [ ]

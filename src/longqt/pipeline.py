@@ -26,7 +26,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from longqt.delineation import UPSAMPLE, measure  # noqa: E402
+from longqt.delineation import SMALL_T_MV, UPSAMPLE, measure  # noqa: E402
 
 LEADS = ("I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6")
 TEMPLATE_ARCHIVE = "median_beats.zip"
@@ -34,9 +34,10 @@ WINDOW_S = 10
 AVERAGE_S = 60                    # beats averaged for each window: the minute that ends with it, already checked as stable
 BLOCK_S = 600
 BEFORE_S, AFTER_S = 65, 5         # context for the one-minute stability rule and the last beat
-HR_RANGE = (50, 120)              # Miri: measure only here (50 or 55 still to confirm)
+HR_RANGE = (55, 120)              # Miri: measure only here; Bazett is less reliable below 55
 LIMIT_MS = {"M": 440, "F": 460, "U": 440}   # unknown sex: the stricter limit
-BANDS = ((50, 60), (60, 70), (70, 80), (80, 90), (90, 100), (100, 120))
+BANDS = ((55, 60), (60, 70), (70, 80), (80, 90), (90, 100), (100, 120))
+MIN_ACCEPTED, MAX_MEDIAN_GAP_MS, MAX_SMALL_T = 0.5, 10, 0.25     # limits for the warnings in the summary
 
 
 def read(path, header, start_s, end_s):
@@ -97,21 +98,29 @@ def _block(path, holterai, header, templates, contributors, start):
         normal = ~(np.r_[False, odd] | np.r_[odd, False])           # leave out early and late beats
         r = measure(x[:, c:b], fs, minute - c, steady, normal, include_template=templates or contributors,
                     include_contributors=contributors)
-        if r is None:
-            row["status"] = "not_measurable"
-            continue
-        if (r.qrs_end_s - r.onset_s) > 0.140:
-            row["status"] = "wide_qrs"
+        row.update(measured(r, int(normal.sum())))
+        if row["status"] != "ok":
             continue
         if r.template is not None:
             row["template_npz"] = template_bytes(r)
             r.template = None                           # keeps full-record memory bounded
-        row.update(qt_ms=r.qt_ms, qt_longest_ms=r.qt_longest_ms, rr_ms=1000 * r.rr_s, beats=int(normal.sum()),
-                   qtc_ms=r.qt_ms / np.sqrt(r.rr_s), qtc_tangent_ms=r.qt_tangent_ms / np.sqrt(r.rr_s),
-                   qtc_longest_ms=r.qt_longest_ms / np.sqrt(r.rr_s),
-                   leads=len(r.t_end_s), notched_t=r.notched_t, confidence=r.confidence,
-                   reasons=";".join(r.reasons), result=r)
     return rows
+
+
+def measured(r, beats):
+    """The row values of one measurement, or only the status when it must not be used."""
+    if r is None:
+        return {"status": "not_measurable"}
+    hr = 60 / r.rr_s                                    # of the averaged minute, the same RR as in the QTc
+    if not HR_RANGE[0] <= hr <= HR_RANGE[1]:
+        return {"status": "heart_rate_outside_range", "hr_bpm": hr}
+    if (r.qrs_end_s - r.onset_s) > 0.140:
+        return {"status": "wide_qrs", "hr_bpm": hr}
+    root = np.sqrt(r.rr_s)
+    return dict(status="ok", hr_bpm=hr, qt_ms=r.qt_ms, qt_longest_ms=r.qt_longest_ms, rr_ms=1000 * r.rr_s, beats=beats,
+                qtc_ms=r.qt_ms / root, qtc_tangent_ms=r.qt_tangent_ms / root, qtc_longest_ms=r.qt_longest_ms / root,
+                leads=len(r.agreeing_leads), notched_t=r.notched_t, t_size_mv=r.t_size_mv, confidence=r.confidence,
+                reasons=";".join(r.reasons), result=r)
 
 
 def analyze(path, holterai, progress=None, workers=None, *, template_archive=None, include_contributors=False):
@@ -172,13 +181,19 @@ def recording_key(path):
 
 def summarize(rows, sex):
     limit = LIMIT_MS[sex]
-    good = [r for r in rows if r.get("confidence") == "high"]
+    every = [r for r in rows if r["status"] == "ok"]
+    good = [r for r in every if r["confidence"] == "high"]
     counts = {}
     for r in rows:
         k = r["status"] if r["status"] != "ok" else f"measured_{r['confidence']}_confidence"
         counts[k] = counts.get(k, 0) + 1
     out = {"windows": len(rows), "window_s": WINDOW_S, "averaged_s": AVERAGE_S, "status_counts": counts, "sex": sex, "qtc_limit_ms": limit,
-           "formula": "Bazett", "note": "High-confidence windows only. Research tool, not a diagnosis."}
+           "formula": "Bazett", "note": "High-confidence windows only, except the fields ending in _all. Research tool, not a diagnosis."}
+    if every:
+        q = np.array([r["qtc_ms"] for r in every])
+        out.update(measured_windows=len(every), high_confidence_share=round(len(good) / len(every), 4),
+                   median_qtc_ms_all=round(float(np.median(q)), 1), share_above_limit_all=round(float(np.mean(q > limit)), 4),
+                   share_small_t_all=round(float(np.mean([r["t_size_mv"] < SMALL_T_MV for r in every])), 4))
     if good:
         q = np.array([r["qtc_ms"] for r in good])
         out.update(high_confidence_windows=len(good), median_qtc_ms=round(float(np.median(q)), 1),
@@ -188,10 +203,27 @@ def summarize(rows, sex):
                    median_qtc_above_limit=bool(np.median(q) > limit),
                    share_notched_t=round(float(np.mean([r["notched_t"] for r in good])), 4), by_heart_rate={})
         for lo, hi in BANDS:
-            v = [r["qtc_ms"] for r in good if lo <= r["hr_bpm"] < hi]
+            v = [r["qtc_ms"] for r in good if lo <= r["hr_bpm"] < hi or r["hr_bpm"] == hi == HR_RANGE[1]]
             if v:
                 out["by_heart_rate"][f"{lo}-{hi}"] = {"windows": len(v), "median_qtc_ms": round(float(np.median(v)), 1)}
+    out["warnings"] = _warnings(out)
     return out
+
+
+def _warnings(out):
+    """Signs that the high-confidence median alone may be misleading. Long QT is rejected more often than normal QT."""
+    if "measured_windows" not in out:
+        return ["No window could be measured."]
+    found, every, good = [], out["median_qtc_ms_all"], out.get("median_qtc_ms")
+    if out["high_confidence_share"] < MIN_ACCEPTED:
+        found.append(f"Only {out['high_confidence_share']:.0%} of the measured windows have high confidence.")
+    if good is not None and abs(good - every) > MAX_MEDIAN_GAP_MS:
+        found.append(f"The median QTc of all windows ({every:.0f} ms) and of the high-confidence windows ({good:.0f} ms) differ.")
+    if good is not None and (good > out["qtc_limit_ms"]) != (every > out["qtc_limit_ms"]):
+        found.append("Only one of the two median QTc values is above the limit.")
+    if out["share_small_t_all"] > MAX_SMALL_T:
+        found.append(f"{out['share_small_t_all']:.0%} of the measured windows have a small T wave: a long QT may be measured too short.")
+    return found
 
 
 def save(rows, summary, folder):
@@ -200,11 +232,11 @@ def save(rows, summary, folder):
     (folder / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     keys = ["start_s", "status", "hr_bpm", "rr_ms", "qt_ms", "qtc_ms", "qt_longest_ms", "qtc_longest_ms",
             "qtc_tangent_ms",
-            "leads", "beats", "notched_t", "confidence", "reasons"]
+            "leads", "beats", "notched_t", "t_size_mv", "confidence", "reasons"]
     with open(folder / "windows.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, keys, extrasaction="ignore")
         w.writeheader()
-        w.writerows({k: round(v, 1) if isinstance(v, float) else v for k, v in r.items()} for r in rows)
+        w.writerows({k: round(v, 2 if k == "t_size_mv" else 1) if isinstance(v, float) else v for k, v in r.items()} for r in rows)
     with open(folder / "wave_points.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)               # median beat of each window, ms from the detected beat position
         w.writerow(["start_s", "lead", "qrs_onset_ms", "q_ms", "r_ms", "s_ms", "qrs_end_ms", "t_end_ms"])

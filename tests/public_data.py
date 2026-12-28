@@ -2,11 +2,13 @@
 
 Every record belongs to a "design" half (may be looked at while changing the method)
 or a "test" half (used only for a final score). The halves never share a person
-in LUDB and the drug studies. QTDB is split by record.
+in LUDB, PTB and the drug studies. QTDB and ISP are split by record.
 
     python tests/public_data.py --data D:/projectB_data/public_data --holterai <Amit's holterai-1.5.0 folder>
 
-builds a cache next to the data. Databases (PhysioNet): ludb, qtdb, ecgrdvq, ecgdmmld.
+builds a cache next to the data. Databases: ludb, qtdb, ecgrdvq, ecgdmmld and ptbdb from
+PhysioNet (ptbdb: first 15 s of each file, with reference-QT.txt of the 2006 QT challenge),
+and isp from Zenodo (record 14679837).
 """
 from __future__ import annotations
 
@@ -123,6 +125,42 @@ def _drug(holterai, job):
                    t_peak_end=row["TPEAKTEND"], rr_ref=row["RR"])
 
 
+def _ptb(holterai, job):
+    import wfdb
+    detect, _ = _amit(holterai)
+    path, qt, spread = job                      # spread of the hand measurements, ms
+    head = wfdb.rdheader(path)
+    raw = np.fromfile(path + ".dat", "<i2").reshape(-1, 12)[:12000].T     # lead order is the same as LEADS
+    x = raw / np.array(head.adc_gain[:12])[:, None]
+    x = resample_poly(x - np.median(x, 1, keepdims=True), 16, 125, axis=1)
+    person = Path(path).parent.name
+    text = " ".join(head.comments).lower()
+    return _record(x, detect, 0.1, id=Path(path).name, person=person, ref=float(qt), ref_spread=float(spread),
+                   half="design" if int(person[-3:]) % 2 else "test", shape="unknown",
+                   healthy="healthy control" in text)
+
+
+def _isp(holterai, job):
+    import wfdb
+    detect, _ = _amit(holterai)
+    path, marks = job                           # one set of marks for all leads: 0 P, 1 QRS, 2 T
+    rec = wfdb.rdrecord(path)
+    qrs = [(a, b) for k, a, b in marks if k == 1]
+    qt = []
+    for i, (a, b) in enumerate(qrs):
+        nxt = qrs[i + 1][0] if i + 1 < len(qrs) else np.inf
+        t = [z for k, y, z in marks if k == 2 and b <= y < nxt]
+        if t:
+            qt.append((t[0] - a) * 1000 / rec.fs)
+    if len(qt) < 3:
+        return None
+    number = int(Path(path).name)
+    name = f"{Path(path).parent.name[:-5]}_{number}"      # train_7 and test_7 are different people
+    x = np.nan_to_num(rec.p_signal.T) / 1000     # the files are in microvolts ("mkv")
+    return _record(resample_poly(x, FS, round(rec.fs), axis=1), detect, 0.1, id=name,
+                   person=name, ref=float(np.median(qt)), half="design" if number % 2 else "test", shape="unknown")
+
+
 def _safe(f, job):
     warnings.filterwarnings("ignore")
     try:
@@ -137,6 +175,18 @@ def _jobs(name, data, holterai):
         return partial(_ludb, holterai, folder), list(range(1, 201))
     if name == "qtdb":
         return partial(_qtdb, holterai), sorted(str(p) for p in Path(data, "qtdb").rglob("*.q1c"))
+    if name == "ptbdb":
+        rows = [z.split() for z in Path(data, name, "reference-QT.txt").read_text().splitlines()]
+        return partial(_ptb, holterai), [(str(Path(data, name, z[0])), float(z[1]), float(z[2])) for z in rows
+                                         if len(z) == 4 and z[0].startswith("patient")]
+    if name == "isp":
+        import ast
+        import csv
+        jobs, root = [], next(Path(data, name).rglob("test_data")).parent
+        for part in ("train", "test"):
+            with open(root / f"{part}_isp_delineation_data.csv", newline="") as f:
+                jobs += [(str(root / f"{part}_data" / z["file_name"]), ast.literal_eval(z["target"])) for z in csv.DictReader(f)]
+        return partial(_isp, holterai), jobs
     import pandas as pd
     table = pd.read_csv(next(Path(data, name).rglob("*.Clinical.Data.csv")))
     table["drug"] = table["EXTRT"] if "EXTRT" in table else table["TRTA"]
@@ -156,6 +206,7 @@ def load(name, data, holterai=None, workers=6):
             print("skipped", e)
         rows = [r for r in out if isinstance(r, dict)]
         print(f"{name}: {len(rows)} usable of {len(jobs)}")
+        assert len({r["id"] for r in rows}) == len(rows), f"{name}: two records share an id"
         cache.parent.mkdir(exist_ok=True)
         cache.write_bytes(pickle.dumps(rows))
     return pickle.loads(cache.read_bytes())
@@ -165,7 +216,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
     ap.add_argument("--holterai", required=True)
-    ap.add_argument("--only", nargs="*", default=["ludb", "qtdb", "ecgrdvq", "ecgdmmld"])
+    ap.add_argument("--only", nargs="*", default=["ludb", "qtdb", "ecgrdvq", "ecgdmmld", "ptbdb", "isp"])
     a = ap.parse_args()
     for name in a.only:
         rows = load(name, a.data, a.holterai)

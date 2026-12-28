@@ -73,7 +73,7 @@
 
 **Long QT (from Miri, [1:01–1:25])**
 - QT is measured from the start of the QRS to the end of the T wave. QTc is heart-rate corrected; she uses an Excel sheet with the standard formula.
-- **Measure only when HR is between ~50 and 120 bpm and stable** (≤10 bpm change within a minute). The lower bound was said once as **55** [1:02] and once as **50** [1:25]; worth confirming.
+- **Measure only when HR is between ~50 and 120 bpm and stable** (≤10 bpm change within a minute). The lower bound was said once as **55** [1:02] and once as **50** [1:25]. Confirmed later in writing: **55**.
 - **As many measurements as possible.** She does about 10 by hand; the tool's value is doing many more, which means a better risk estimate.
 - **Classify morphology:** LQT1 (broad T), LQT2 (notched/bifid T), LQT3 (long flat ST, then T), else "other". These three cover ~95% of cases; 38 genetic types are known. LQT morphology is present in every beat.
 - The end of the T wave is the hard part, especially for LQT2. She showed difficult real examples.
@@ -126,7 +126,7 @@ National cardiology conference, **June 7–8**, usually in Tel Aviv. **Abstract:
 2. How Miri will label: she does not want to review every beat, and the team needs exact labels. Boaz's ~100+100-per-recording compromise was not explicitly accepted by Miri.
 3. Brugada: whether false positives or false negatives are worse, and the target performance (not asked).
 4. Required timing accuracy in ms (not given).
-5. HR lower bound for QT: 50 or 55 bpm.
+5. ~~HR lower bound for QT: 50 or 55 bpm.~~ Answered later: 55.
 6. Whether Holters can be exported at a higher sampling rate.
 7. How to scale Holter anonymization, which only Miri can do.
 8. Whether the Spacelabs integration is technically possible and allowed, pending the Alon call and Rambam's green light. Miri wanted to see that it really connects first. Boaz said connecting is not the problem; usability is [0:49–0:50].

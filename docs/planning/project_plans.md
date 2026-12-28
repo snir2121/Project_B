@@ -71,7 +71,7 @@ Updated 2026-12-28 to match the PDR (`docs/presentations_and_reports/PDR_11085_L
 
 ### Method
 
-1. **Clean and analyze the signal:** band-pass filter, baseline removal, R-peak detection and wavelet transform. Keep only windows with a stable heart rate (50–120 bpm, ≤10 bpm change per minute).
+1. **Clean and analyze the signal:** band-pass filter, baseline removal, R-peak detection and wavelet transform. Keep only windows with a stable heart rate (55–120 bpm, ≤10 bpm change per minute).
 2. **Find the wave points:** wavelet-based detection of QRS onset, Q, R, S and T-wave end on every beat. Builds on the previous projects' segmentation, with the focus on a more precise T-wave end.
 3. **Measure QT and QTc:** QRS onset to T-wave end on every beat, median per stable window, compared with the 440/460 ms limits. Formula: Bazett (Miri's rule, according to Amit's documentation).
 4. **Classify the type:** 1D CNN on median beats from all leads, combined into one answer per patient (LQT1, LQT2, LQT3 or other). Baseline for comparison: T-wave features with gradient boosting.
@@ -156,7 +156,7 @@ For the January 11 midterm, prioritize the export, one annotated median-beat fig
 - **What our Long QT model must do (from Miri's requirements):**
   1. Find the wave points of each beat: Q, R, S, T (at least QRS onset and T-wave end). The end of T is the hard part, especially in LQT2.
   2. Measure QT, compute QTc (heart-rate corrected) and decide whether there is Long QT. Normal QTc is up to 440 ms for men and 460 ms for women after puberty; when sex is unknown, use the stricter limit.
-  3. Measure only at a stable heart rate between about 50 and 120 bpm (≤10 bpm change within a minute; Miri said both 50 and 55 as the lower bound). Take as many measurements as possible: more measurements give a better risk estimate.
+  3. Measure only at a stable heart rate between 55 and 120 bpm (≤10 bpm change within a minute; Miri confirmed 55 as the lower bound in writing). Take as many measurements as possible: more measurements give a better risk estimate.
   4. Identify the morphology type: **LQT1** (broad T), **LQT2** (notched/bifid T), **LQT3** (long flat ST, then T), or **other**. These three cover ~95% of cases. The type is a property of the patient and shows in every beat.
 - **Data:** Miri will send her PDF reports with QTc measurements from 15 years of Holters, plus the matching Holter recordings, anonymized. Each PDF page has one QTc value and a time stamp into the Holter, and we may assume every beat on the page has about that QTc. Target: end of January 2027, maybe the first ~5 earlier.
 - **Starting points:** Amit's QT tool (measures QT/QTc in windows, picks the strictest lead, no type detection) and Noam & Itamar's wave segmentation and QT measurement (`docs/refs/Noam_project/`).
@@ -180,6 +180,13 @@ For the January 11 midterm, prioritize the export, one annotated median-beat fig
 - **Why:** they are the only trusted marked T-wave ends we can get before Miri's data arrives.
 - **Limits:** results on public data don't replace testing on Rambam Holters against Miri's values. Downsample them to 128 Hz to match the Holters.
 - Noam's network was trained on public data. We may test it, but it must not be tested on records it was trained on.
+
+### 2026-12-28 — Miri's measurement rules
+
+- **Context:** written answers from Miri; the full list is in `questions.md`.
+- **Rules we follow:** heart rate of 55 bpm or more; T-wave end is the return to baseline; prefer clear leads with a T wave that is not negative; a second bump counts as part of the T wave unless the signal returned to the baseline before it (then it is a U wave).
+- **Effect on the product:** a normal QTc does not rule out Long QT. Check the T-wave shape in every patient, not only when QTc is long, and report the two results separately (e.g. "QTc normal, T-wave shape abnormal, please review").
+- **Effect on the data:** patients on medication can have a normal QTc. We need the medication and how the diagnosis was made, so these cases are not counted as measurement errors.
 
 ## General notes
 

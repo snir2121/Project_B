@@ -4,6 +4,7 @@ Project source code.
 
 ## longqt: wave points, QT and QTc
 
+- `longqt/t_end.py`: three ways to find the T-wave end. `delineation.py` compares them and chooses one.
 - `longqt/delineation.py`: finds QRS onset, Q, R, S and T-wave end on the median beat of a steady window, in every lead, and gives QT, a notched-T flag with a confidence level (high or low, with reasons).
 - `longqt/pipeline.py`: runs a full 24-hour Holter: reads the file, keeps the clean windows with a stable heart rate, measures each one on all normal beats of the stable minute that ends with it, and writes QTc (Bazett) results.
 
@@ -18,8 +19,9 @@ By default the sex comes from the file header; `--sex` overrides it. When the se
 
 Output, in the `--out` folder (keep it under `data/processed/`, which Git ignores):
 
-- `summary.json`: median QTc for the recording, by heart rate, and how many windows were measured or skipped and why
-- `windows.csv`: one row per 10 s window (neighboring rows share beats). `qtc_ms` is the main value; the longest-lead and tangent values are for comparison
+- `summary.json`: median QTc for the recording, by heart rate, and how many windows were measured or skipped and why. The main values use high-confidence windows only. The fields ending in `_all` use every measured window
+  - **Read the `warnings` first.** High confidence rejects long QT more often than normal QT, so its median alone can hide a long QT. There is a warning when fewer than half of the windows have high confidence, when the two medians differ by more than 10 ms, when only one of them is above the limit, and when more than a quarter of the windows have a small T wave (under 0.2 mV)
+- `windows.csv`: one row per 10 s window (neighboring rows share beats). `qtc_ms` is the main value; the longest-lead and tangent values are for comparison. `leads` counts the leads used in the QT, and `t_size_mv` is the T-wave height
 - `wave_points.csv`: the wave points of each measured window
 
 ### Review a recording
@@ -37,6 +39,6 @@ The optional export adds `median_beats.zip` with one set of compressed waveforms
 
 For a slide figure, add `--window-start <seconds> --lead II --save-figure data/processed/window.png` to the viewer command. Add `--compare-lead V5`, `--zoom` or `--show-contributors` to include those views in the figure.
 
-How accurate it is: [results_v2.md](../docs/research/qt_improvement/results_v2.md).
+How accurate it is: [results_v4.md](../docs/research/qt_improvement/results_v4.md).
 
 This is a research tool, not a diagnosis.

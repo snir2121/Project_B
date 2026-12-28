@@ -79,7 +79,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", required=True)
     ap.add_argument("--holterai", required=True)
-    ap.add_argument("--only", nargs="*", default=["ludb", "qtdb", "ecgrdvq", "ecgdmmld"])
+    ap.add_argument("--only", nargs="*", default=["ludb", "qtdb", "ecgrdvq", "ecgdmmld", "ptbdb", "isp"])
     ap.add_argument("--half", choices=["design", "test"], default="design")
     ap.add_argument("--other", help="another delineation.py to compare with")
     a = ap.parse_args()

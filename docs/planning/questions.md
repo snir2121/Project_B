@@ -7,10 +7,18 @@
 
 ## Miri (doctor)
 
-The first list of questions was asked at the meeting on 2026-12-17. Her answers are in `meeting_notes_2026-12-17_rambam.md`, section 2. These are the open ones, mostly about Long QT:
+The first list of questions was asked at the meeting on 2026-12-17. Her answers are in `meeting_notes_2026-12-17_rambam.md`, section 2.
 
-1. When you measure QT on a 12-lead Holter, do you prefer a specific lead like II or V5, or do you check all usable leads? If the measurements differ, how do you choose which QT to report? Can you note the lead for each reference measurement?
-2. Do you mark the T-wave end using the tangent method or where the wave returns to baseline? The two methods can differ by about 10 ms.
-3. When the T wave is notched, do you measure QT to the end of the second bump?
-4. What is the lower heart-rate limit for measuring QT: 50 or 55 bpm? (Both were mentioned at the meeting.)
-5. Can we flag suspected long QT syndrome from a 24-hour Holter when QTc stays within the normal range throughout the recording? If so, which features should we look for (e.g. T-wave shape or how QT changes with heart rate), and should the product support screening for these cases?
+### Still open
+
+1. When several leads are clear but give different QT values, which one do you report?
+2. Can you mark QRS onset and T-wave end on about 20-30 of our beats, some with a notched T wave, and note the lead you used?
+3. For the labelled Long QT patients: can we get the medication at the time of the Holter, and how the diagnosis was made (genetic test or ECG)?
+
+### Answered (written reply, added 2026-12-28)
+
+1. **Which lead?** Any lead can be used; studies often use II, V2 and V5. She measures in the lead that is clearest and where the T wave is not negative, because a negative T wave can hide a later positive part.
+2. **Tangent or return to baseline?** Return to baseline.
+3. **Two bumps?** If the T wave reaches the baseline and then another wave starts, that wave is a U wave and is not part of QT. If the second bump continues the T wave, it is included. This is typical of LQT2.
+4. **Lowest heart rate?** 55 bpm. Bazett is less reliable below that.
+5. **Long QT with a normal QTc?** Possible. The T-wave shape can be abnormal while QTc is normal or near the upper limit, in mild forms or in patients on medication.
