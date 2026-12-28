@@ -22,6 +22,21 @@ Output, in the `--out` folder (keep it under `data/processed/`, which Git ignore
 - `windows.csv`: one row per 10 s window (neighboring rows share beats). `qtc_ms` is the main value; the longest-lead and tangent values are for comparison
 - `wave_points.csv`: the wave points of each measured window
 
+### Review a recording
+
+Run the pipeline with `--export-templates`, then open the result with the original recording. The run folder should stay under the ignored `data/processed/` directory.
+
+```powershell
+python src/longqt/pipeline.py recording.ecg --holterai <path-to-holterai-1.5.0> --out data/processed/run1 --export-templates
+python src/longqt/viewer.py recording.ecg --holterai <path-to-holterai-1.5.0> --run data/processed/run1
+```
+
+Click the QTc timeline or coverage row, use the arrow keys to step between 10-second windows, or use the buttons to jump to the next high-confidence, low-confidence, or skipped window. Click a lead row to inspect it. Click its **+** to compare two leads on shared axes, and click the checkmark to close the comparison. The raw strips are above the stacked median-beat plots. The lead table shows measured QT and whether each lead contributed to the summaries. QT shading belongs to the measured median waveform. The bottom panel shows the RR value and both Bazett calculations for the selected window.
+
+The optional export adds `median_beats.zip` with one set of compressed waveforms, lead names and time axis per measured window. Rerun an analysis without waveform exports using `--export-templates` before opening it in the viewer. To enable **Overlay contributing beats**, run the pipeline with `--export-contributors` instead. This also exports the templates and makes the archive much larger: about 1.6 GB instead of 0.3 GB for the one Holter we tried. The median beat covers the stable minute that ends with the selected window, while the raw strip shows only its 10 seconds. The faint traces are the aligned, baseline-corrected beats used to build the median.
+
+For a slide figure, add `--window-start <seconds> --lead II --save-figure data/processed/window.png` to the viewer command. Add `--compare-lead V5`, `--zoom` or `--show-contributors` to include those views in the figure.
+
 How accurate it is: [results_v2.md](../docs/research/qt_improvement/results_v2.md).
 
 This is a research tool, not a diagnosis.

@@ -1,12 +1,15 @@
 """Synthetic checks with known answers. Run: python -m pytest tests/test_longqt.py"""
 import sys
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from longqt.delineation import measure  # noqa: E402
+from longqt.delineation import UPSAMPLE, measure  # noqa: E402
+from longqt.pipeline import LEADS, TEMPLATE_ARCHIVE, save, write_template  # noqa: E402
+from longqt.viewer import Run  # noqa: E402
 
 FS = 128
 GAIN = np.array([.65, 1, .35, -.8, .18, .7, -.45, .5, .6, 1.1, .9, .7])
@@ -66,6 +69,33 @@ def test_bad_input_gives_no_number():
     assert measure(x, FS, beats[:2]) is None
     r = measure(np.random.default_rng(1).normal(0, .1, (12, 1280)), FS, beats)
     assert r is None or r.confidence == "low"
+
+
+def test_viewer_export_keeps_template_and_landmark_coordinates(tmp_path):
+    x, fs, peaks = _args("normal")
+    usable = np.ones(len(LEADS), dtype=bool)
+    usable[0] = False
+    measured = measure(x, fs, peaks, usable)
+    result = measure(x, fs, peaks, usable, include_contributors=True)
+    assert result == measured
+    archive_path = tmp_path / TEMPLATE_ARCHIVE
+    with ZipFile(archive_path, "w", compression=ZIP_DEFLATED) as archive:
+        write_template(archive, 70, result)
+    save([{"start_s": 70, "status": "ok", "result": result}],
+         {"median_beat_export": TEMPLATE_ARCHIVE}, tmp_path)
+    run = Run(tmp_path)
+    template = run.template(70)
+    np.testing.assert_array_equal(template.time_ms, result.template.time_s * 1000)
+    np.testing.assert_array_equal(template.waveform_mv, result.template.waveform_mv)
+    assert tuple(template.leads) == LEADS[1:]
+    assert tuple(template.agreeing_leads) == tuple(LEADS[i] for i in result.agreeing_leads)
+    assert run.lead_qt(70, template)["II"] == (result.t_end_s[1] - result.onset_s) * 1000
+    np.testing.assert_array_equal(template.contributor_time_ms, template.time_ms[::UPSAMPLE])
+    np.testing.assert_array_equal(template.contributors_mv, result.template.contributing_beats_mv)
+    np.testing.assert_allclose(np.median(template.contributors_mv, axis=0),
+                               template.waveform_mv[:, ::UPSAMPLE], atol=1e-7)
+    assert (70, "I") not in run.points
+    assert float(run.points[70, "II"]["t_end_ms"]) == pytest.approx(result.t_end_s[1] * 1000, abs=0.05)
 
 
 def _args(wave):

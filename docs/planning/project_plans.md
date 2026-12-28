@@ -13,6 +13,7 @@ When adding an entry to "Ideas", "Decisions" or "General notes", include the dat
 - **Lab:** High-Speed Digital Systems Lab (HSDSL)
 - **Type:** General
 - **Contact (supervisor):** Boaz Mizrachi - boazm@ee.technion.ac.il
+- **Communication with Miri.** Use email.
 - **Summary:** For revolutionary research in Rambam hospital, we are developing an AI tool to analyze signals taken from a heart monitoring device, in order to identify early signs of heart disease.
 - **Data source:** A Holter device attached to the patient over a 24H period. The system collects signals from 12 probes mounted on different areas of the body. (The project description in the source image was cut off after "...in the", so the rest is unknown.)
 
@@ -21,6 +22,7 @@ When adding an entry to "Ideas", "Decisions" or "General notes", include the dat
 - **Our goal (agreed 2026-12-17): the Long QT model.** It finds the Q, R, S and T points of each beat, measures QT and QTc at a stable heart rate, decides whether there is Long QT, and identifies the type (LQT1, LQT2, LQT3 or other). Full requirements are under "Decisions", 2026-12-17.
 - **The product:** one plugin for Miri's existing Holter software (Spacelabs), with both the Brugada model and our Long QT model. Einbar & Eliah build the plugin and keep improving the Brugada model. The plugin reads the raw Holter data and writes the markings back into Miri's viewer.
 - **Success metric (Boaz):** Miri actually uses it, and it cuts her ~15 min per Holter instead of adding time.
+- **Intended user.** Miri is the sole intended user.
 - **Direction (decided with Boaz, 2026-12-12):** build on top of the previous projects (see "Previous projects" below), improve what's needed, and deliver a **complete product that the doctor (Miri) will use**. For Long QT, the starting points are Amit's QT tool and Noam & Itamar's wave segmentation.
 - Candidate features are in `feature_ideas.md` (same folder).
 
@@ -99,6 +101,16 @@ Calibration and the type classifier depend on Miri's labeled data (expected end 
 
 **Midterm milestone:** an end-to-end pipeline (24-hour Holter in, wave points and QTc summary out), and a type classifier that is designed and ready for the labeled data.
 
+### Long QT review viewer
+
+Build a small local viewer for the first Long QT pipeline in `src/longqt/`. Use Amit’s recording browser and median-beat inspector as a layout reference. The current pipeline measures one median beat per 10-second window, with per-lead landmarks. The eventual clinical display is in Spacelabs.
+
+1. **Export what the pipeline measured.** Add the exact median waveform, its beat-relative time axis and lead names to the local analysis outputs. Join it to `windows.csv` and `wave_points.csv` by window start time. Use this export to make the annotated midterm figure.
+2. **Show the recording and the measured beat together.** Build a clickable timeline that distinguishes high-confidence, low-confidence and skipped windows, with coverage over the whole recording. For the selected window, show the raw 10-second strip and the skip or confidence reason. For a measured window, show the median beat with a lead selector and mark QRS onset, Q, R, S, QRS end and T end where available. Plot the beat-relative landmarks on the median waveform.
+3. **Make disagreements easy to review.** Show median and longest-agreeing-lead QTc side by side. After the basic viewer works, add filters for skip reason, notched T waves and windows where lead selection materially changes QTc.
+
+For the January 11 midterm, prioritize the export, one annotated median-beat figure and the basic clickable timeline. Start development with synthetic input or approved test strips. Keep recording data and generated exports in the local ignored data area. Ask Yoav to confirm whether his branch has upcoming export changes and, if available, point to an approved strip for the demo. The export and viewer prototype can start from the current code. Miri’s lead-selection decision can follow after she reviews both QTc values.
+
 ### Evaluation requirements
 
 - Split data at the patient level so recordings or windows from the same patient do not appear in both training and testing.
@@ -112,6 +124,7 @@ Calibration and the type classifier depend on Miri's labeled data (expected end 
 - Wave points: timing error in ms for QRS onset and T-wave end, first on public annotated data at 128 Hz (testing only; see Decisions, 2026-12-28). The Rambam data has no marked wave points, so for our own Holters we still need a reference, e.g. a small set of beats we mark ourselves and Miri spot-checks.
 - QTc: error in ms against Miri's measured values in her PDF reports, per page and per patient. Check for a systematic offset (Noam found about 30 ms) and for overestimation (Miri's comment on Amit's tool). Run Amit's QT rule on the same data as the baseline; his published error is not a reliable number (see "Previous projects").
 - Long QT yes/no: sensitivity and specificity per patient, using the 440 ms (men) and 460 ms (women) limits.
+- Prioritize reducing missed Long QT detections while keeping the false-alarm rate manageable.
 - Type (LQT1 / LQT2 / LQT3 / other): accuracy per patient, with a confusion matrix.
 - Split by patient, as above. Members of the same family may need to stay on the same side of the split.
 
