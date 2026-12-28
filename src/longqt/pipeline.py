@@ -1,0 +1,159 @@
+"""24-hour Holter in, wave points and QTc summary out.
+
+    python src/longqt/pipeline.py recording.ecg --holterai <Amit's holterai-1.5.0 folder> --out data/processed/run1 [--sex M|F]
+
+File reading, noise checks, beat detection and the heart-rate stability rule come from
+Amit's HolterAI package. It is a private repository, so it is used from its own folder
+and never copied here. Outputs may contain patient data: keep them under data/ (ignored by Git).
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from longqt.delineation import measure  # noqa: E402
+
+LEADS = ("I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6")
+WINDOW_S = 10
+BLOCK_S = 600
+BEFORE_S, AFTER_S = 65, 5         # context for the one-minute stability rule and the last beat
+HR_RANGE = (50, 120)              # Miri: measure only here (50 or 55 still to confirm)
+LIMIT_MS = {"M": 440, "F": 460, "U": 440}   # unknown sex: the stricter limit
+BANDS = ((50, 60), (60, 70), (70, 80), (80, 90), (90, 100), (100, 120))
+
+
+def read(path, header, start_s, end_s):
+    """Leads x samples in mV. Cleared samples (minimum value on all leads) become NaN."""
+    fs, n = header["fs_hz"], header["n_leads"]
+    a, b = max(0, round(start_s * fs)), min(header["n_samples"], round(end_s * fs))
+    raw = np.fromfile(path, "<i2", count=(b - a) * n, offset=header["data_offset"] + a * n * 2).reshape(-1, n).T
+    x = raw * (np.array(header["resolution_nv_per_count"], np.float32)[:, None] / 1e6)
+    x[:, (raw == -32768).all(0)] = np.nan
+    return x.astype(np.float32), a
+
+
+def analyze(path, holterai, progress=None):
+    """One row per 10-second window, measured or not. Returns (header, rows)."""
+    sys.path.insert(0, str(Path(holterai) / "src"))
+    from holterai.config import Config
+    from holterai.io import canonical_array
+    from holterai.ishne import read_header
+    from holterai.signal import detect_qrs, heart_rate_stability, quality_mask
+    cfg = Config.load(Path(holterai) / "configs" / "doctor_trend_maxlead_128hz.json")
+    header = read_header(path)
+    fs, rows = header["fs_hz"], []
+    for start in range(0, int(header["duration_s"]), BLOCK_S):
+        x, first = read(path, header, start - BEFORE_S, start + BLOCK_S + AFTER_S)
+        x = canonical_array(x, header["lead_names"])
+        valid, _ = quality_mask(x, fs, cfg)
+        peaks, timing = detect_qrs(x, fs, valid, cfg)
+        for t in range(start, start + BLOCK_S, WINDOW_S):
+            if t + WINDOW_S > header["duration_s"]:
+                break
+            a = t * fs - first
+            b = a + WINDOW_S * fs
+            row = {"start_s": t, "status": "ok", "hr_bpm": None}
+            rows.append(row)
+            stable = heart_rate_stability(peaks, fs, timing, b / fs, cfg)
+            row["hr_bpm"] = stable["hr_bpm"]
+            if not stable["stable"]:
+                row["status"] = stable["reason"]
+                continue
+            pk = peaks[(peaks >= a) & (peaks < b)]
+            usable = valid[:, a:b].mean(1) >= cfg.min_lead_coverage
+            rr = np.diff(pk) / fs
+            if usable.sum() < 2 or len(pk) < 5:
+                row["status"] = "too_few_leads_or_beats"
+                continue
+            if (np.abs(rr - np.median(rr)) > cfg.rr_deviation * np.median(rr)).any():
+                row["status"] = "irregular_beats"
+                continue
+            hr = 60 / np.median(rr)
+            row["hr_bpm"] = hr
+            if not HR_RANGE[0] <= hr <= HR_RANGE[1]:
+                row["status"] = "heart_rate_outside_range"
+                continue
+            r = measure(x[:, a:b], fs, pk - a, usable)
+            if r is None:
+                row["status"] = "not_measurable"
+                continue
+            if (r.qrs_end_s - r.onset_s) > 0.140:
+                row["status"] = "wide_qrs"
+                continue
+            row.update(qt_ms=r.qt_ms, qt_longest_ms=r.qt_longest_ms, rr_ms=1000 * r.rr_s,
+                       qtc_ms=r.qt_ms / np.sqrt(r.rr_s), qtc_longest_ms=r.qt_longest_ms / np.sqrt(r.rr_s),
+                       leads=len(r.t_end_s), notched_t=r.notched_t, confidence=r.confidence,
+                       reasons=";".join(r.reasons), result=r)
+        if progress:
+            progress(min(1, (start + BLOCK_S) / header["duration_s"]))
+    return header, rows
+
+
+def summarize(rows, sex):
+    limit = LIMIT_MS[sex]
+    good = [r for r in rows if r.get("confidence") == "high"]
+    counts = {}
+    for r in rows:
+        k = r["status"] if r["status"] != "ok" else f"measured_{r['confidence']}_confidence"
+        counts[k] = counts.get(k, 0) + 1
+    out = {"windows": len(rows), "window_s": WINDOW_S, "status_counts": counts, "sex": sex, "qtc_limit_ms": limit,
+           "formula": "Bazett", "note": "High-confidence windows only. Research tool, not a diagnosis."}
+    if good:
+        q = np.array([r["qtc_ms"] for r in good])
+        out.update(high_confidence_windows=len(good), median_qtc_ms=round(float(np.median(q)), 1),
+                   qtc_p10_p90_ms=[round(float(v), 1) for v in np.percentile(q, [10, 90])],
+                   median_qtc_longest_lead_ms=round(float(np.median([r["qtc_longest_ms"] for r in good])), 1),
+                   share_above_limit=round(float(np.mean(q > limit)), 4),
+                   median_qtc_above_limit=bool(np.median(q) > limit),
+                   share_notched_t=round(float(np.mean([r["notched_t"] for r in good])), 4), by_heart_rate={})
+        for lo, hi in BANDS:
+            v = [r["qtc_ms"] for r in good if lo <= r["hr_bpm"] < hi]
+            if v:
+                out["by_heart_rate"][f"{lo}-{hi}"] = {"windows": len(v), "median_qtc_ms": round(float(np.median(v)), 1)}
+    return out
+
+
+def save(rows, summary, folder):
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    keys = ["start_s", "status", "hr_bpm", "rr_ms", "qt_ms", "qtc_ms", "qt_longest_ms", "qtc_longest_ms",
+            "leads", "notched_t", "confidence", "reasons"]
+    with open(folder / "windows.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, keys, extrasaction="ignore")
+        w.writeheader()
+        w.writerows({k: round(v, 1) if isinstance(v, float) else v for k, v in r.items()} for r in rows)
+    with open(folder / "wave_points.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)               # median beat of each window, ms from the detected beat position
+        w.writerow(["start_s", "lead", "qrs_onset_ms", "q_ms", "r_ms", "s_ms", "qrs_end_ms", "t_end_ms"])
+        for r in rows:
+            m = r.get("result")
+            for l, p in (m.qrs_points_s.items() if m else ()):
+                v = [m.onset_s, p["Q"], p["R"], p["S"], m.qrs_end_s, m.t_end_s.get(l)]
+                w.writerow([r["start_s"], LEADS[l]] + ["" if z is None else round(1000 * z, 1) for z in v])
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("recording", type=Path)
+    ap.add_argument("--holterai", required=True, help="Amit's holterai-1.5.0 folder")
+    ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--sex", choices=["M", "F", "U"], help="default: from the file header")
+    a = ap.parse_args()
+    began = time.time()
+    header, rows = analyze(a.recording, a.holterai, lambda p: print(f"\r{100 * p:3.0f}%", end="", file=sys.stderr))
+    summary = summarize(rows, a.sex or header["sex"])
+    summary["runtime_s"] = round(time.time() - began, 1)
+    save(rows, summary, a.out)
+    print("\n" + json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()

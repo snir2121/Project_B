@@ -25,29 +25,29 @@ When a task is done, set its Status to [x], add the completion date to Notes, an
 - **Notes:** Einbar & Eliah shared their [Brugada Holter GitHub repository](https://github.com/einbar-sparrow/HSDSL-Prj10740-brugada-holter-final). Their [lab documents and presentations](https://drive.google.com/drive/folders/1M0PiNCct38L4ng0r_aggRQ4rRIHcGK0_) are in Google Drive. Access to any additional lab-computer files is tracked separately. 2026-12-19: the previous teams offered to share their Git repos with our GitHub accounts (`yoavGT`, `snir2121`). Priority for us: Amit's QT tool and Noam's segmentation (Long QT starting points). Follow the data rules: no patient data in Git (keep it ignored, as with Noam's `data/` folder), and use Git LFS for large files such as model weights. 2026-12-28: Yoav has access to Amit's [private Git repository](https://github.com/Amit-Lotan/AI-ECG-analyzer-). Amit agreed that we use his work. Clone it separately. It contains recording and patient IDs and must stay private.
 
 ### T14. Study the Long QT starting points
-- **Status:** [ ]
+- **Status:** [~]
 - **Priority:** High
 - **Owner:** Yoav & Snir
 - **Description:** Go over Amit's QT tool and Noam & Itamar's wave segmentation and QT measurement (`docs/refs/Noam_project/`): what they detect (Q, R, S, T points), how accurate they are, and what's missing for our Long QT model (type classification, heart-rate rules). Test them on the Brugada and normal Holters, not on `LQT_TEST_N` (unverified, see T8).
-- **Notes:** Added 2026-12-19. Amit's code is available since 2026-12-28 (T12). In his repo, start with `docs/PROJECT_HANDOVER.md`, `docs/MODEL_CARD_qt.md` and `docs/QT_MEASUREMENT_DECISION.md`; main points are in `project_plans.md`, "Previous projects". See ideas 16–21 in `feature_ideas.md`.
+- **Notes:** Added 2026-12-19. Amit's code is available since 2026-12-28 (T12). In his repo, start with `docs/PROJECT_HANDOVER.md`, `docs/MODEL_CARD_qt.md` and `docs/QT_MEASUREMENT_DECISION.md`; main points are in `project_plans.md`, "Previous projects". See ideas 16–21 in `feature_ideas.md`. 2026-12-28: compared the QT measurement of Amit, Noam and our new method on public data (T17). We use Amit's file reading and beat detection, and our own wave points. Still open: type classification (T18).
 
 ### T15. Build the signal pipeline (before the midterm)
-- **Status:** [ ]
+- **Status:** [~]
 - **Priority:** High
 - **Description:** Read the 24-hour ISHNE Holter files, filter the signal, detect R-peaks, compute heart rate and keep only stable windows.
-- **Notes:** Added 2026-12-28. Phase 1: must be ready for the midterm on Jan 11 (the PDR timeline said Jan 20). Owner: Yoav & Snir (not split yet). Check first what we can reuse from Amit's repo: it already has an ISHNE reader, signal processing and stable-heart-rate selection.
+- **Notes:** Added 2026-12-28. Phase 1: must be ready for the midterm on Jan 11 (the PDR timeline said Jan 20). Owner: Yoav & Snir (not split yet). Check first what we can reuse from Amit's repo: it already has an ISHNE reader, signal processing and stable-heart-rate selection. 2026-12-28: first version works (`src/longqt/pipeline.py`, see `src/README.md`). It uses Amit's reader, beat detection and quality checks. Ran on six full Holters (4 normal, 2 Brugada). Runtime was 5–11 minutes each, with several running in parallel; the goal is 10 or less. Many windows are skipped for signal quality or heart-rate change (10–70% of windows were measured), so check with Miri that the rules are not too strict.
 
 ### T16. Wave-point detection and QTc (first version before the midterm)
-- **Status:** [ ]
+- **Status:** [~]
 - **Priority:** High
 - **Description:** Wavelet-based detection of QRS onset, Q, R, S and T-wave end; then QT and QTc per beat, median per stable window, and a summary per recording.
-- **Notes:** Added 2026-12-28. PDR timeline: Jan 4 – Feb 1, with a working end-to-end version for the midterm. Needs T14 and T15. Check that QTc of the normal patients falls in the normal range. Owner: Yoav & Snir (not split yet). Compare with Amit's QT rule (tangent T-end, longest agreeing lead) as the baseline.
+- **Notes:** Added 2026-12-28. PDR timeline: Jan 4 – Feb 1, with a working end-to-end version for the midterm. Needs T14 and T15. Check that QTc of the normal patients falls in the normal range. Owner: Yoav & Snir (not split yet). Compare with Amit's QT rule (tangent T-end, longest agreeing lead) as the baseline. 2026-12-28: first version works (`src/longqt/delineation.py`), with a high/low confidence level per window. Median QTc on the six Holters was 402–448 ms, all under the limit for their sex. **To decide:** (1) we take the median of the agreeing leads, while Amit takes the longest; the longest gives 11–18 ms more and moves one woman from 448 to 466 ms, over the 460 limit. Ask Miri which she uses. (2) In all six, QTc is higher at faster heart rates (up to about 45 ms), which is typical of Bazett. Consider reporting QTc by heart rate, as in her PDFs.
 
 ### T17. Decide how to measure the wave-point error
-- **Status:** [ ]
+- **Status:** [~]
 - **Priority:** Medium
 - **Description:** The Rambam data has no marked wave points. Test on public annotated data (allowed for testing only, 2026-12-28), and also mark a small set of Rambam beats ourselves and ask Miri to spot-check them.
-- **Notes:** Added 2026-12-28. See `project_plans.md`, "Evaluation requirements". The 12 QTc values stored with the two `LQT_TEST_N` recordings are unverified, so don't use them as a reference.
+- **Notes:** Added 2026-12-28. See `project_plans.md`, "Evaluation requirements". The 12 QTc values stored with the two `LQT_TEST_N` recordings are unverified, so don't use them as a reference. 2026-12-28: public-data test is ready (`tests/benchmark_public.py`). Mean QT error on the 83 LUDB records not used for design: Amit 20.7 ms, ours 11.9 ms, ours at high confidence 7.2 ms (73 of 83 records). On QTDB (2 leads only, 82 records): Amit 30.2 ms on the 67 he measures, ours 33.2 ms on 81, ours at high confidence 20.0 ms on 56. Still to do: mark Rambam beats for Miri to check. None of this shows accuracy on Long QT patients.
 
 ### T18. Design the type classifier (before the midterm)
 - **Status:** [ ]

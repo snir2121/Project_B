@@ -163,7 +163,7 @@ Calibration and the type classifier depend on Miri's labeled data (expected end 
 
 ### 2026-12-28 — Public data is allowed for testing only
 
-- **Decision (Yoav; Snir still to confirm):** we may use public databases with marked wave points (e.g. LUDB, QT Database) to **test** our wave-point detection. We don't train our own models on them.
+- **Decision (Yoav and Snir):** we may use public databases with marked wave points (e.g. LUDB, QT Database) to **test** our wave-point detection. We don't train our own models on them.
 - **Why:** they are the only trusted marked T-wave ends we can get before Miri's data arrives.
 - **Limits:** results on public data don't replace testing on Rambam Holters against Miri's values. Downsample them to 128 Hz to match the Holters.
 - Noam's network was trained on public data. We may test it, but it must not be tested on records it was trained on.
