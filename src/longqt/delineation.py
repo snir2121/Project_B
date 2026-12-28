@@ -18,6 +18,14 @@ OUTLIER_S = 0.050    # leads further than this are measured again, then dropped
 
 
 @dataclass
+class MedianBeat:
+    time_s: np.ndarray
+    waveform_mv: np.ndarray
+    lead_indices: np.ndarray
+    contributing_beats_mv: np.ndarray | None = None
+
+
+@dataclass
 class Result:
     onset_s: float                      # QRS onset relative to the beat position
     qrs_end_s: float
@@ -27,6 +35,7 @@ class Result:
     qrs_points_s: dict[int, dict]       # per lead: Q, R, S (None when absent)
     confidence: str = "low"             # "high" or "low"
     reasons: list[str] = field(default_factory=list)  # why confidence is low
+    template: MedianBeat | None = field(default=None, repr=False, compare=False)
 
     @property
     def qt_ms(self) -> float | None:
@@ -43,9 +52,19 @@ class Result:
     def _agreeing(self):
         if not self.t_end_s:
             return None
-        v = np.array(list(self.t_end_s.values())) - self.onset_s
-        keep = np.abs(v - np.median(v)) <= AGREE_S
-        return 1000 * (v[keep] if keep.any() else v)    # no agreement: low confidence anyway
+        return 1000 * (np.array([self.t_end_s[lead] for lead in self.agreeing_leads]) - self.onset_s)
+
+    @property
+    def agreeing_leads(self):
+        """Lead indices contributing to both QT summaries."""
+        values = np.array(list(self.t_end_s.values())) - self.onset_s
+        if not values.size:
+            return ()
+        keep = np.abs(values - np.median(values)) <= AGREE_S
+        # If there is no agreement, the existing estimate uses all measured leads.
+        if not keep.any():
+            return tuple(self.t_end_s)
+        return tuple(lead for lead, included in zip(self.t_end_s, keep) if included)
 
 
 def _median_beat(up, fs, peaks, rr):
@@ -193,7 +212,8 @@ def _qrs_points(y, on, r, end, fs):
             "S": (on + s - r) / fs if seg[s] < -0.03 else None}
 
 
-def measure(ecg_mv, fs, peaks, usable=None) -> Result | None:
+def measure(ecg_mv, fs, peaks, usable=None, *, include_template=False,
+            include_contributors=False) -> Result | None:
     """ecg_mv: (leads, samples) in mV. peaks: beat positions in samples. usable: bool per lead."""
     x = np.nan_to_num(np.asarray(ecg_mv, float))
     if usable is None:
@@ -221,6 +241,10 @@ def measure(ecg_mv, fs, peaks, usable=None) -> Result | None:
                     rr, notched, {int(index[l]): _qrs_points(beat[l], on, r, end, f) for l in range(len(index))})
     result.reasons = _doubts(beats, r, end, f, rr, ends, remeasured, len(index))
     result.confidence = "low" if result.reasons else "high"
+    if include_template or include_contributors:
+        # The overlay only needs the aligned, corrected traces at native spacing.
+        contributors = beats[:, :, ::UPSAMPLE].astype(np.float32) if include_contributors else None
+        result.template = MedianBeat((np.arange(beat.shape[1]) - r) / f, beat, index, contributors)
     return result
 
 

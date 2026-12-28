@@ -13,14 +13,19 @@ import csv
 import json
 import sys
 import time
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from longqt.delineation import measure  # noqa: E402
+from longqt.delineation import UPSAMPLE, measure  # noqa: E402
 
 LEADS = ("I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6")
+TEMPLATE_ARCHIVE = "median_beats.zip"
 WINDOW_S = 10
 BLOCK_S = 600
 BEFORE_S, AFTER_S = 65, 5         # context for the one-minute stability rule and the last beat
@@ -39,7 +44,7 @@ def read(path, header, start_s, end_s):
     return x.astype(np.float32), a
 
 
-def analyze(path, holterai, progress=None):
+def analyze(path, holterai, progress=None, *, template_archive=None, include_contributors=False):
     """One row per 10-second window, measured or not. Returns (header, rows)."""
     sys.path.insert(0, str(Path(holterai) / "src"))
     from holterai.config import Config
@@ -80,13 +85,17 @@ def analyze(path, holterai, progress=None):
             if not HR_RANGE[0] <= hr <= HR_RANGE[1]:
                 row["status"] = "heart_rate_outside_range"
                 continue
-            r = measure(x[:, a:b], fs, pk - a, usable)
+            r = measure(x[:, a:b], fs, pk - a, usable, include_template=template_archive is not None,
+                        include_contributors=include_contributors)
             if r is None:
                 row["status"] = "not_measurable"
                 continue
             if (r.qrs_end_s - r.onset_s) > 0.140:
                 row["status"] = "wide_qrs"
                 continue
+            if template_archive is not None:
+                write_template(template_archive, t, r)
+                r.template = None  # Keep full-record analysis memory bounded.
             row.update(qt_ms=r.qt_ms, qt_longest_ms=r.qt_longest_ms, rr_ms=1000 * r.rr_s,
                        qtc_ms=r.qt_ms / np.sqrt(r.rr_s), qtc_longest_ms=r.qt_longest_ms / np.sqrt(r.rr_s),
                        leads=len(r.t_end_s), notched_t=r.notched_t, confidence=r.confidence,
@@ -94,6 +103,32 @@ def analyze(path, holterai, progress=None):
         if progress:
             progress(min(1, (start + BLOCK_S) / header["duration_s"]))
     return header, rows
+
+
+def write_template(archive, start_s, result):
+    template = result.template
+    data = BytesIO()
+    arrays = dict(time_s=template.time_s, waveform_mv=template.waveform_mv,
+                  leads=np.array(LEADS)[template.lead_indices],
+                  lead_qt_ms=np.array([
+                      (result.t_end_s.get(lead, np.nan) - result.onset_s) * 1000
+                      for lead in template.lead_indices
+                  ]),
+                  agreeing_leads=np.array(LEADS)[list(result.agreeing_leads)])
+    if template.contributing_beats_mv is not None:
+        arrays.update(contributor_time_s=template.time_s[::UPSAMPLE],
+                      contributors_mv=template.contributing_beats_mv)
+    np.savez(data, **arrays)
+    archive.writestr(f"{start_s}.npz", data.getvalue())
+
+
+def recording_key(path):
+    """Identify the source for viewer pairing without storing its local path."""
+    with path.open("rb") as file:
+        start = file.read(8192)
+        size = file.seek(0, 2)
+        file.seek(max(0, size - 8192))
+        return sha256(size.to_bytes(8, "little") + start + file.read()).hexdigest()
 
 
 def summarize(rows, sex):
@@ -145,12 +180,32 @@ def main():
     ap.add_argument("recording", type=Path)
     ap.add_argument("--holterai", required=True, help="Amit's holterai-1.5.0 folder")
     ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--export-templates", action="store_true", help="Save median waveforms for the review viewer")
+    ap.add_argument("--export-contributors", action="store_true",
+                    help="Save median waveforms and their aligned beats for the overlay")
     ap.add_argument("--sex", choices=["M", "F", "U"], help="default: from the file header")
     a = ap.parse_args()
     began = time.time()
-    header, rows = analyze(a.recording, a.holterai, lambda p: print(f"\r{100 * p:3.0f}%", end="", file=sys.stderr))
+    def progress(fraction):
+        print(f"\r{100 * fraction:3.0f}%", end="", file=sys.stderr)
+
+    a.out.mkdir(parents=True, exist_ok=True)
+    export = {}
+    if a.export_templates or a.export_contributors:
+        scratch = NamedTemporaryFile(dir=a.out, suffix=".zip", delete=False)
+        archive_path = Path(scratch.name)
+        try:
+            with scratch, ZipFile(scratch, "w", compression=ZIP_DEFLATED) as archive:
+                header, rows = analyze(a.recording, a.holterai, progress, template_archive=archive,
+                                       include_contributors=a.export_contributors)
+            export = {"median_beat_export": TEMPLATE_ARCHIVE, "recording_key": recording_key(a.recording)}
+            archive_path.replace(a.out / TEMPLATE_ARCHIVE)
+        finally:
+            archive_path.unlink(missing_ok=True)
+    else:
+        header, rows = analyze(a.recording, a.holterai, progress)
     summary = summarize(rows, a.sex or header["sex"])
-    summary["runtime_s"] = round(time.time() - began, 1)
+    summary.update(export, runtime_s=round(time.time() - began, 1))
     save(rows, summary, a.out)
     print("\n" + json.dumps(summary, indent=2))
 

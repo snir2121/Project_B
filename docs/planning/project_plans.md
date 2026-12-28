@@ -99,6 +99,16 @@ Calibration and the type classifier depend on Miri's labeled data (expected end 
 
 **Midterm milestone:** an end-to-end pipeline (24-hour Holter in, wave points and QTc summary out), and a type classifier that is designed and ready for the labeled data.
 
+### Long QT review viewer
+
+Build a small local viewer for the first Long QT pipeline in `src/longqt/`. Use Amit’s recording browser and median-beat inspector as a layout reference. The current pipeline measures one median beat per 10-second window, with per-lead landmarks. The eventual clinical display is in Spacelabs.
+
+1. **Export what the pipeline measured.** Add the exact median waveform, its beat-relative time axis and lead names to the local analysis outputs. Join it to `windows.csv` and `wave_points.csv` by window start time. Use this export to make the annotated midterm figure.
+2. **Show the recording and the measured beat together.** Build a clickable timeline that distinguishes high-confidence, low-confidence and skipped windows, with coverage over the whole recording. For the selected window, show the raw 10-second strip and the skip or confidence reason. For a measured window, show the median beat with a lead selector and mark QRS onset, Q, R, S, QRS end and T end where available. Plot the beat-relative landmarks on the median waveform.
+3. **Make disagreements easy to review.** Show median and longest-agreeing-lead QTc side by side. After the basic viewer works, add filters for skip reason, notched T waves and windows where lead selection materially changes QTc.
+
+For the January 11 midterm, prioritize the export, one annotated median-beat figure and the basic clickable timeline. Start development with synthetic input or approved test strips. Keep recording data and generated exports in the local ignored data area. Ask Yoav to confirm whether his branch has upcoming export changes and, if available, point to an approved strip for the demo. The export and viewer prototype can start from the current code. Miri’s lead-selection decision can follow after she reviews both QTc values.
+
 ### Evaluation requirements
 
 - Split data at the patient level so recordings or windows from the same patient do not appear in both training and testing.
