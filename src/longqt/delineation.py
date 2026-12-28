@@ -1,7 +1,7 @@
-"""Wave points and QT from a short ECG window (about 10 s, any number of leads).
+"""Wave points and QT from a steady ECG window (10 s or longer, any number of leads).
 
-Steps: upsample, median beat with a linear baseline per beat, QRS onset from all
-leads together, T end per lead by three methods, then agreement between leads.
+Steps: upsample, align the beats, median beat with a linear baseline per beat, QRS
+onset from all leads together, possible T ends per lead, and a vote between leads.
 All times inside the module are samples at the upsampled rate; results are in
 seconds relative to the detected beat position, or in ms where the name says so.
 """
@@ -14,7 +14,12 @@ from scipy import signal as sp
 
 UPSAMPLE = 8
 AGREE_S = 0.030      # leads within 30 ms of the median count as agreeing
-OUTLIER_S = 0.050    # leads further than this are measured again, then dropped
+OUTLIER_S = 0.050    # leads further than this are dropped
+STRETCH = 0.3        # T end = tangent point + this share of the width (steepest point to tangent point)
+MAX_SHIFT_S = 0.015  # the stretch may move the median of the three methods by at most this
+OTHER_WEIGHT = 0.5   # vote of a second-best T end in the same lead
+LIMIT_WEIGHT = 0.3   # factor for a T end at the search limit: probably the next P wave
+RIVAL = 0.45         # another T end with this share of the votes makes the result doubtful
 
 
 @dataclass
@@ -27,6 +32,7 @@ class Result:
     qrs_points_s: dict[int, dict]       # per lead: Q, R, S (None when absent)
     confidence: str = "low"             # "high" or "low"
     reasons: list[str] = field(default_factory=list)  # why confidence is low
+    tangent_s: dict[int, float] = field(default_factory=dict)  # tangent T end of the same leads
 
     @property
     def qt_ms(self) -> float | None:
@@ -40,12 +46,38 @@ class Result:
         v = self._agreeing()
         return None if v is None else float(np.max(v))
 
+    @property
+    def qt_tangent_ms(self) -> float | None:
+        """QT with the plain tangent T end, for comparison with tangent-based QT values."""
+        if not self.tangent_s:
+            return None
+        return 1000 * float(np.median(list(self.tangent_s.values())) - self.onset_s)
+
     def _agreeing(self):
         if not self.t_end_s:
             return None
         v = np.array(list(self.t_end_s.values())) - self.onset_s
         keep = np.abs(v - np.median(v)) <= AGREE_S
         return 1000 * (v[keep] if keep.any() else v)    # no agreement: low confidence anyway
+
+
+def _align(up, fs, peaks):
+    """Move every beat by a few ms so the QRS complexes overlap exactly."""
+    w, m = round(0.05 * fs), round(0.012 * fs)
+    ok = (peaks - w - m >= 0) & (peaks + w + m < up.shape[1])
+    if ok.sum() < 3:
+        return peaks
+    d = np.gradient(up, axis=1)
+    d = d / (np.std(d, axis=1, keepdims=True) + 1e-9)
+    out, moves = peaks.copy(), np.arange(-m, m + 1)
+    cut = np.stack([d[:, p - w - m:p + w + m] for p in peaks[ok]])
+    windows = np.lib.stride_tricks.sliding_window_view(cut, 2 * w, axis=2)      # beat, lead, move, sample
+    best = np.full(ok.sum(), m)
+    for _ in range(2):
+        ref = np.median(windows[np.arange(len(best)), :, best], 0)
+        best = np.argmax(np.einsum("blmt,lt->bm", windows, ref, optimize=True), 1)
+    out[ok] += moves[best]
+    return out
 
 
 def _median_beat(up, fs, peaks, rr):
@@ -96,41 +128,27 @@ def _qrs_bounds(beat, r, fs, quiet, fraction=0.04, percentile=75):
     return i, j
 
 
-def _t_end(s, fall_rate, r, qrs_end, fs, rr, notch_at=None, collect=None, cap=None):
-    """T end in one smoothed lead as the median of three methods.
+def _p_onset(beat, r, quiet, fs):
+    """Start of the P wave before this QRS (sample), or None when no P wave is seen."""
+    lo, hi = r - round(0.29 * fs), quiet - round(0.01 * fs)
+    if lo < 0 or hi - lo < 0.05 * fs:
+        return None
+    z = np.sqrt(np.mean((beat[:, lo:hi] / (np.ptp(beat, axis=1)[:, None] + 1e-9)) ** 2, 0))
+    peaks, _ = sp.find_peaks(z, prominence=0.25 * z.max(), distance=round(0.03 * fs))
+    if len(peaks) == 0 or z[peaks].max() < 0.02:
+        return None
+    return lo + peaks[-1] - round(0.055 * fs)
 
-    fall_rate is the slope of s per second. Returns (sample, method spread) or None.
-    """
-    lo = qrs_end + round(0.05 * fs)
-    hi = min(len(s) - 2, r + round(min(rr - 0.15, 0.62 * np.sqrt(rr)) * fs))
-    if cap is not None:
-        hi = min(hi, int(cap))
-    if hi - lo < 0.12 * fs:
-        return None
-    z = s[lo:hi]
-    size = np.abs(z)
-    peaks, _ = sp.find_peaks(size, prominence=0.12 * size.max(), distance=round(0.04 * fs))
-    if len(peaks) == 0 or size[peaks].max() < 0.03:
-        return None
-    main = peaks[np.argmax(size[peaks])]
-    for c in peaks[peaks > main]:                       # a later peak of the same T wave?
-        if size[c] < 0.35 * size[main] or c - main > 0.2 * fs:
-            continue
-        same = np.sign(z[c]) == np.sign(z[main])
-        if (same and size[main:c].min() > 0.3 * size[c]) or (not same and size[c] > 0.45 * size[main]):
-            if collect is not None:
-                collect.append(lo + c)
-            if notch_at is not None and abs(lo + c - notch_at) <= 0.04 * fs:
-                main = c
-                break
-    p = lo + main
+
+def _end_after(s, fall_rate, p, hi, fs):
+    """T end after the peak p from three methods: (sample, method spread, tangent point) or None."""
     sign = np.sign(s[p])
     fall = -sign * fall_rate
     stop = min(hi, p + round(0.25 * fs))
     if stop - p < 0.03 * fs:
         return None
-    k = p + 1 + int(np.argmax(fall[p + 1:stop]))        # steepest point after the last peak
-    if fall[k] < 0.05:
+    k = p + 1 + int(np.argmax(fall[p + 1:stop]))        # steepest point after the peak
+    if fall[k] < 0.05 * min(1.0, abs(s[p]) / 0.1):
         return None
     tangent = k + sign * s[k] / fall[k] * fs
     u = np.arange(k, min(hi, k + round(0.2 * fs)))
@@ -139,45 +157,106 @@ def _t_end(s, fall_rate, r, qrs_end, fs, rr, notch_at=None, collect=None, cap=No
     flat = np.flatnonzero(fall[k:hi] < 0.15 * fall[k])
     slope_end = k + flat[0] if len(flat) else tangent
     values = [tangent, trapezium, slope_end]
+    longer = tangent + STRETCH * (tangent - k)          # a wide T wave ends later after its tangent
     end = float(np.median(values))
-    if not p < end < hi + 0.04 * fs:
-        return None
-    return end, float(np.ptp(values))
+    better = (longer + float(np.median([longer, trapezium, slope_end]))) / 2
+    end += float(np.clip(better - end, -MAX_SHIFT_S * fs, MAX_SHIFT_S * fs))
+    return (end, float(np.ptp(values)), float(tangent)) if p < end < hi + 0.04 * fs else None
 
 
-def _t_ends(beat, r, qrs_end, fs, rr):
-    smooth = sp.sosfiltfilt(sp.butter(2, 25, "low", fs=fs, output="sos"), beat, axis=1)
-    slope = np.gradient(smooth, axis=1) * fs
-    leads = range(len(beat))
-    notch_at = None                                      # a real notch shows in several leads at once
-    found = []
-    for l in leads:
-        c = []
-        _t_end(smooth[l], slope[l], r, qrs_end, fs, rr, collect=c)
-        found += c[:1]
-    if found:
-        found = np.array(found)
-        near = np.abs(found[:, None] - found[None]) <= 0.03 * fs
-        best = int(np.argmax(near.sum(1)))
-        if near[best].sum() >= 3:
-            notch_at = float(np.median(found[near[best]]))
-    ends = {}
-    for l in leads:
-        v = _t_end(smooth[l], slope[l], r, qrs_end, fs, rr, notch_at)
+def _candidates(s, fall_rate, lo, hi, fs):
+    """Possible T ends in one lead: [(sample, weight, method spread, after a notch, tangent point)].
+
+    The best explanation has weight 1 and the alternatives have less.
+    """
+    if hi - lo < 0.12 * fs:
+        return [], 0.0
+    z = s[lo:hi]
+    size = np.abs(z)
+    peaks, _ = sp.find_peaks(size, prominence=0.10 * size.max(), distance=round(0.04 * fs))
+    if len(peaks) == 0 or size[peaks].max() < 0.02:
+        return [], 0.0
+    top = size[peaks].max()
+    out, first = [], peaks[np.flatnonzero(size[peaks] >= 0.5 * top)[0]]
+    chain, later = first, []
+    for c in peaks[peaks > first]:
+        dip = size[chain:c].min() if np.sign(z[c]) == np.sign(z[chain]) else 0.0
+        low = min(size[c], size[chain])
+        near = c - chain <= 0.2 * fs
+        shallow = dip > 0.5 * low and size[c] >= 0.35 * size[first]
+        twins = dip > 0.2 * low and size[c] >= 0.6 * size[first]      # deeper dip, similar height
+        if near and (shallow or twins):
+            later.append((c, "notch"))                  # same wave
+            chain = c
+        elif near and dip == 0.0 and np.sign(z[c]) != np.sign(z[chain]) and size[c] > 0.45 * size[first]:
+            later.append((c, "biphasic"))
+            chain = c
+        elif size[c] >= 0.5 * size[first]:
+            later.append((c, "other"))                  # maybe a U wave: only an alternative
+    same = [first] + [c for c, k in later if k != "other"]
+    for c, kind in [(first, "first")] + later:
+        v = _end_after(s, fall_rate, lo + c, hi, fs)
         if v is not None:
-            ends[l] = v
-    remeasured = 0
-    if len(ends) >= 4:
-        mid = np.median([v[0] for v in ends.values()])
-        for l in list(ends):
-            if abs(ends[l][0] - mid) > OUTLIER_S * fs:
-                remeasured += 1
-                v = _t_end(smooth[l], slope[l], r, qrs_end, fs, rr, notch_at, cap=mid + OUTLIER_S * fs)
-                if v is None or abs(v[0] - mid) > OUTLIER_S * fs:
-                    del ends[l]
-                else:
-                    ends[l] = v
-    return ends, notch_at is not None, remeasured
+            w = 1.0 if c == same[-1] else OTHER_WEIGHT
+            if v[0] > hi - 0.05 * fs:                # ends at the limit: probably the next P wave
+                w *= LIMIT_WEIGHT
+            out.append((v[0], w, v[1], kind == "notch", v[2]))
+    return out, float(size[first])
+
+
+def _t_ends(beat, r, qrs_end, fs, rr, p_on=None):
+    """T end per lead. Leads (and one combined signal) vote between their candidates."""
+    smooth = sp.sosfiltfilt(sp.butter(2, 25, "low", fs=fs, output="sos"), beat, axis=1)
+    n = len(beat)
+    lo = qrs_end + round(0.05 * fs)
+    hi = min(beat.shape[1] - 2, r + round(min(rr - 0.15, 0.62 * np.sqrt(rr)) * fs))
+    if p_on is not None:
+        hi = min(hi, r + round(rr * fs) - (r - p_on))   # stop before the next P wave
+    rows = smooth
+    if n > 1 and hi - lo > 0.12 * fs:
+        part = smooth[:, lo:hi]
+        u = np.linalg.svd(part, full_matrices=False)[0][:, 0]
+        rows = np.vstack([smooth, u @ smooth])
+    slope = np.gradient(rows, axis=1) * fs
+    cand, height = zip(*[_candidates(rows[l], slope[l], lo, hi, fs) for l in range(len(rows))])
+    trust = np.clip(np.sqrt(np.array(height) / 0.1), 0.2, 2.0)     # bigger T waves count more
+    trust[n:] = trust[:n].max()
+    votes = [(e, w * trust[l], l) for l in range(len(rows)) for e, w, *_ in cand[l]]
+    if not votes:
+        return {}, False, 0, 0.0
+    at, weight, who = (np.array(v, float) for v in zip(*votes))
+
+    def support(t):
+        near = np.maximum(0, 1 - (np.abs(at - t) / (0.045 * fs)) ** 2) * weight
+        return sum(near[who == l].max() for l in np.unique(who))
+    score = np.array([support(t) for t in at])
+    centre = at[int(np.argmax(score))]
+    centre = np.median([at[who == l][np.argmin(np.abs(at[who == l] - centre))] for l in np.unique(who)
+                        if np.abs(at[who == l] - centre).min() <= 0.045 * fs])
+    rival = max([s for s, t in zip(score, at) if abs(t - centre) > 0.05 * fs], default=0.0) / score.max()
+    ends, dropped, notch = {}, 0, 0
+    big = sum(h >= 0.05 for h in height[:n]) >= 3
+    for l in range(n):
+        if big and height[l] < 0.05:
+            continue                                    # very flat T wave, others are better
+        c = min(cand[l], key=lambda c: abs(c[0] - centre), default=None)
+        if c is None or abs(c[0] - centre) > OUTLIER_S * fs:
+            dropped += 1
+            continue
+        ends[l] = (c[0], c[2], c[4])
+        notch += c[3]
+    return ends, notch >= max(1, len(ends) / 4), dropped, rival
+
+
+def _second_bump(beat, lo, end, fs):
+    """True when the T wave of the combined (RMS) signal has a second bump of 2% or more."""
+    smooth = sp.sosfiltfilt(sp.butter(2, 25, "low", fs=fs, output="sos"), beat, axis=1)[:, lo:end]
+    if smooth.shape[1] < 0.1 * fs:
+        return False
+    z = np.sqrt((smooth ** 2).mean(0))
+    peaks, _ = sp.find_peaks(z, prominence=0.02 * z.max(), distance=round(0.03 * fs))
+    peaks = peaks[z[peaks] > 0.35 * z.max()]
+    return any(z[a:b].min() > 0.15 * min(z[a], z[b]) for a, b in zip(peaks[:-1], peaks[1:]))   # else biphasic
 
 
 def _qrs_points(y, on, r, end, fs):
@@ -193,8 +272,9 @@ def _qrs_points(y, on, r, end, fs):
             "S": (on + s - r) / fs if seg[s] < -0.03 else None}
 
 
-def measure(ecg_mv, fs, peaks, usable=None) -> Result | None:
-    """ecg_mv: (leads, samples) in mV. peaks: beat positions in samples. usable: bool per lead."""
+def measure(ecg_mv, fs, peaks, usable=None, use=None) -> Result | None:
+    """ecg_mv: (leads, samples) in mV. peaks: beat positions in samples.
+    usable: bool per lead. use: bool per beat, False leaves a beat out of the average."""
     x = np.nan_to_num(np.asarray(ecg_mv, float))
     if usable is None:
         usable = x.any(axis=1)
@@ -206,6 +286,9 @@ def measure(ecg_mv, fs, peaks, usable=None) -> Result | None:
     f = fs * UPSAMPLE
     pk = np.asarray(peaks) * UPSAMPLE
     rr = float(np.median(np.diff(pk)) / f)
+    if use is not None:
+        pk = pk[np.asarray(use, bool)]
+    pk = _align(up, f, pk)
     made = _median_beat(up, f, pk, rr)
     if made is None:
         return None
@@ -214,29 +297,37 @@ def measure(ecg_mv, fs, peaks, usable=None) -> Result | None:
     if not (np.abs(np.gradient(beat, axis=1)).max() > 0):
         return None
     on, end = _qrs_bounds(beat, r, f, quiet)
-    ends, notched, remeasured = _t_ends(beat, r, end, f, rr)
+    p_on = _p_onset(beat, r, quiet, f)
+    ends, notched, dropped, rival = _t_ends(beat, r, end, f, rr, p_on)
     if not ends:
         return None
+    if not notched:                                      # small notch: must repeat in odd and even beats
+        lo, stop = end + round(0.05 * f), round(np.median([v[0] for v in ends.values()]))
+        parts = [beat] + ([np.median(beats[i::2], 0) for i in (0, 1)] if len(beats) >= 6 else [])
+        notched = all(_second_bump(b, lo, stop, f) for b in parts)
     result = Result((on - r) / f, (end - r) / f, {int(index[l]): (v[0] - r) / f for l, v in ends.items()},
                     rr, notched, {int(index[l]): _qrs_points(beat[l], on, r, end, f) for l in range(len(index))})
-    result.reasons = _doubts(beats, r, end, f, rr, ends, remeasured, len(index))
+    result.tangent_s = {int(index[l]): (v[2] - r) / f for l, v in ends.items()}
+    result.reasons = _doubts(beats, r, end, f, rr, ends, dropped, len(index), p_on, rival)
     result.confidence = "low" if result.reasons else "high"
     return result
 
 
-def _doubts(beats, r, qrs_end, fs, rr, ends, remeasured, n_leads):
+def _doubts(beats, r, qrs_end, fs, rr, ends, dropped, n_leads, p_on, rival):
     """Reasons not to trust the measurement. An empty list means high confidence."""
     out = []
     t = np.array([v[0] for v in ends.values()])
     agree = np.abs(t - np.median(t)) <= AGREE_S * fs
-    if agree.sum() < max(2, np.ceil(n_leads / 2)):
+    if agree.sum() < max(1, np.ceil(n_leads / 2)) or (len(t) < 4 and np.ptp(t) > AGREE_S * fs):
         out.append("leads_disagree")
-    if remeasured > n_leads / 3:
-        out.append("many_leads_remeasured")
+    if dropped > n_leads / 3:
+        out.append("many_leads_dropped")
+    if rival > RIVAL:
+        out.append("two_possible_ends")
     if np.median([v[1] for v in ends.values()]) > 0.045 * fs:
         out.append("methods_disagree")
     if len(beats) >= 6:                                  # same answer from odd and even beats?
-        half = [_t_ends(np.median(beats[i::2], 0), r, qrs_end, fs, rr)[0] for i in (0, 1)]
+        half = [_t_ends(np.median(beats[i::2], 0), r, qrs_end, fs, rr, p_on)[0] for i in (0, 1)]
         if not half[0] or not half[1]:
             out.append("not_repeatable")
         else:

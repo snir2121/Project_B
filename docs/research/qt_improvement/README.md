@@ -1,6 +1,6 @@
 # How to improve our Long QT model: research summary
 
-**Date:** 2026-12-28. **For:** Yoav and Snir. Nothing here has been implemented yet.
+**Date:** 2026-12-28. **For:** Yoav and Snir. Steps 1-4 were done the same day: see [results_v2.md](results_v2.md).
 Details and links are in [notes/](notes/). There, "read" means the paper's text was read, and "snippet" means only a search summary was seen.
 
 ## Main conclusions

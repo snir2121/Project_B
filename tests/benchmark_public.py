@@ -1,161 +1,108 @@
 """Compare QT measurement with doctors' marks in public databases (testing only, never training).
 
-    python tests/benchmark_public.py --holterai <Amit's holterai-1.5.0 folder> --ludb <LUDB data folder> --qtdb <QTDB folder>
+    python tests/benchmark_public.py --data <public_data folder> --holterai <Amit's holterai-1.5.0 folder>
 
-Signals are resampled to 128 Hz, like our Holters. Beat detection is Amit's in both methods.
-LUDB odd records were used to design the method; even records are the held-out half.
+Signals are at 128 Hz, like our Holters. Beat detection is Amit's in both methods.
+The design half was looked at while building the method. The test half gives the score to report:
+do not change the method because of it. See public_data.py for the databases and the split.
 """
 import argparse
-import glob
+import importlib.util
 import sys
 import warnings
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import resample_poly
 
-warnings.filterwarnings("ignore")
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-ap = argparse.ArgumentParser()
-ap.add_argument("--holterai", required=True)
-ap.add_argument("--ludb")
-ap.add_argument("--qtdb")
-args = ap.parse_args()
-sys.path.insert(0, args.holterai + "/src")
-import wfdb  # noqa: E402
-from holterai.benchmark import parse_waves  # noqa: E402
-from holterai.config import Config  # noqa: E402
-from holterai.delineation import qrs_bounds, tangent_t_end  # noqa: E402
-from holterai.signal import build_template, detect_qrs, quality_mask  # noqa: E402
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "src")]
 from longqt.delineation import measure  # noqa: E402
+from public_data import agreed, load  # noqa: E402
 
-cfg = Config.load(args.holterai + "/configs/doctor_trend_maxlead_128hz.json")
-LEADS = ["i", "ii", "iii", "avr", "avl", "avf", "v1", "v2", "v3", "v4", "v5", "v6"]
+LEAD_SETS = {"all leads": None, "II+V5": [1, 10], "II": [1]}
 
 
-def amit(x, peaks, valid):
-    t, _ = build_template(x, valid, peaks, 128, 0, x.shape[1], cfg)
+def amit(holterai, r, ok):
+    sys.path.insert(0, holterai + "/src")
+    from holterai.config import Config
+    from holterai.delineation import qrs_bounds, tangent_t_end
+    from holterai.signal import build_template
+    cfg = Config.load(holterai + "/configs/doctor_trend_maxlead_128hz.json")
+    t, _ = build_template(r["x"], r["valid"] & ok[:, None], r["peaks"], 128, 0, r["x"].shape[1], cfg)
     b = qrs_bounds(t, 128)[0] if t is not None else None
     if b is None:
         return None
-    ends = {}
-    for l in np.flatnonzero(t.valid_leads):
-        e, _ = tangent_t_end(t.values[l] - b.baseline[l], 128, t.r_index, b.offset, t.next_rr_s, cfg)
-        if e:
-            ends[int(l)] = (e["t_end_index"] - t.r_index) / 128
-    return ((b.onset - t.r_index) / 128, ends, None) if ends else None
+    ends = [tangent_t_end(t.values[l] - b.baseline[l], 128, t.r_index, b.offset, t.next_rr_s, cfg)[0]
+            for l in np.flatnonzero(t.valid_leads)]
+    ends = [(e["t_end_index"] - b.onset) / 128 for e in ends if e]
+    return (1000 * agreed(ends), None) if ends else None
 
 
-def ours(x, peaks, valid):
-    r = measure(x, 128, peaks, np.isfinite(x).all(1) & (np.nan_to_num(x).std(1) > 0))
-    return (r.onset_s, r.t_end_s, r) if r else None
+def other(file, r, ok):
+    """Another version of delineation.py, for example an older one from Git."""
+    spec = importlib.util.spec_from_file_location("other_delineation", file)
+    m = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = m
+    spec.loader.exec_module(m)
+    q = m.measure(r["x"], 128, r["peaks"], ok)
+    return (q.qt_ms, q.confidence) if q else None
 
 
-def agreed(v):
-    """Median of the leads that agree within 30 ms (all leads if none do)."""
-    v = np.array(v)
-    keep = np.abs(v - np.median(v)) <= 0.03
-    return np.median(v[keep]) if keep.any() else np.median(v)
+def ours(r, ok):
+    q = measure(r["x"], 128, r["peaks"], ok)
+    return (q.qt_ms, q.confidence) if q else None
 
 
-def line(name, d, total):
-    d = 1000 * np.array(d)
-    if len(d):
-        print(f"  {name:32s} measured {len(d):3d}/{total}  bias {d.mean():+6.1f}  MAE {np.abs(d).mean():5.1f}  median {np.median(np.abs(d)):5.1f}"
-              f"  p95 {np.percentile(np.abs(d), 95):5.0f}  within 20 ms {100 * (np.abs(d) <= 20).mean():3.0f}%")
+def error(method, leads, r):
+    warnings.filterwarnings("ignore")
+    ok = np.isfinite(r["x"]).all(1) & (np.nan_to_num(r["x"]).std(1) > 0)
+    if leads:
+        ok &= np.isin(np.arange(12), leads)
+    try:
+        q = method(r, ok)
+    except (ValueError, IndexError):
+        q = None
+    return (q[0] - r["ref"], q[1]) if q else None
 
 
-def regular(peaks, share=0.0):
-    rr = np.diff(peaks)
-    return len(peaks) >= 5 and np.mean(np.abs(rr - np.median(rr)) > 0.2 * np.median(rr)) <= share
+def line(name, d, total, people):
+    if not len(d):
+        return
+    d, a = np.array(d), np.abs(d)
+    each = [a[people == p].mean() for p in np.unique(people)]
+    print(f"    {name:24s} {len(d):4d}/{total:<4d} bias {d.mean():+6.1f}  MAE {a.mean():5.1f}  (per person {np.mean(each):5.1f})"
+          f"  median {np.median(a):5.1f}  p95 {np.percentile(a, 95):5.0f}  within 20 ms {100 * (a <= 20).mean():3.0f}%")
 
 
-def report(title, rows):
-    print(f"\n{title}: {len(rows)} recordings")
-    line("Amit", [r["amit"] for r in rows if "amit" in r], len(rows))
-    line("ours, all", [r["ours"] for r in rows if "ours" in r], len(rows))
-    line("ours, high confidence", [r["ours"] for r in rows if r.get("conf") == "high"], len(rows))
-    line("ours, low confidence", [r["ours"] for r in rows if r.get("conf") == "low"], len(rows))
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--data", required=True)
+    ap.add_argument("--holterai", required=True)
+    ap.add_argument("--only", nargs="*", default=["ludb", "qtdb", "ecgrdvq", "ecgdmmld"])
+    ap.add_argument("--half", choices=["design", "test"], default="design")
+    ap.add_argument("--other", help="another delineation.py to compare with")
+    a = ap.parse_args()
+    methods = {"Amit": partial(amit, a.holterai), "ours": ours}
+    if a.other:
+        methods["other version"] = partial(other, a.other)
+    print(f"QT error in ms (method minus reference), {a.half} half")
+    with ProcessPoolExecutor() as pool:
+        for name in a.only:
+            rows = [r for r in load(name, a.data, a.holterai) if r["half"] == a.half]
+            groups = {s: [r for r in rows if r["shape"] == s] for s in ("unknown", "normal", "flat", "notched")}
+            groups["QT 460 ms or more"] = [r for r in rows if r["ref"] >= 460]
+            for group, g in groups.items():
+                for leads, index in LEAD_SETS.items() if g else ():
+                    if name == "qtdb" and leads == "II+V5":
+                        continue                        # QTDB has only two leads
+                    print(f"\n{name}, T wave: {group}, {leads}: {len(g)} ECGs, {len({r['person'] for r in g})} people")
+                    for m, f in methods.items():
+                        out = [(e, r["person"]) for e, r in zip(pool.map(partial(error, f, index), g, chunksize=8), g) if e]
+                        for part, keep in (("", ("high", "low", None)), (", high confidence", ("high",))):
+                            v = [(e[0], p) for e, p in out if e[1] in keep]
+                            line(m + part, [e for e, _ in v], len(g), np.array([p for _, p in v]))
 
 
-def detect(x):
-    valid, _ = quality_mask(x, 128, cfg)
-    peaks, _ = detect_qrs(x, 128, valid, cfg)
-    return valid, peaks
-
-
-def ludb(folder, odd):
-    rows = []
-    for i in range(1 if odd else 2, 201, 2):
-        rec = wfdb.rdrecord(f"{folder}/{i}")
-        x = resample_poly(rec.p_signal.T, 32, 125, axis=1).astype(np.float32)
-        valid, peaks = detect(x)
-        if not regular(peaks):
-            continue
-        qts = []
-        for lead in LEADS:
-            a = wfdb.rdann(f"{folder}/{i}", lead)
-            w = parse_waves(a.sample, a.symbol)
-            q = [z for z in w if z["kind"] == "N"]
-            v = []
-            for j, z in enumerate(q):
-                nxt = q[j + 1]["onset"] if j + 1 < len(q) else np.inf
-                t = [y for y in w if y["kind"] == "t" and z["offset"] <= y["onset"] < nxt]
-                if t:
-                    v.append((t[0]["offset"] - z["onset"]) / 500)
-            if len(v) >= 2:
-                qts.append(np.median(v))
-        if len(qts) < 2:
-            continue
-        row = {}
-        for name, f in (("amit", amit), ("ours", ours)):
-            o = f(x, peaks, valid)
-            if o:
-                row[name] = agreed([t - o[0] for t in o[1].values()]) - agreed(qts)
-                if o[2]:
-                    row["conf"] = o[2].confidence
-        rows.append(row)
-    return rows
-
-
-def qtdb(folder):
-    rows = []
-    for path in sorted(glob.glob(folder + "/*.q1c")):
-        a = wfdb.rdann(path[:-4], "q1c")
-        s, y = np.array(a.sample), list(a.symbol)
-        beats = []
-        for i, c in enumerate(y):
-            if c == "N" and i and y[i - 1] == "(":
-                for j in range(i + 1, min(i + 8, len(y) - 1)):
-                    if y[j] == "N":
-                        break
-                    if y[j] == "t" and y[j + 1] == ")":
-                        beats.append((s[i - 1] / 250, s[j + 1] / 250))
-        if len(beats) < 5:
-            continue
-        lo = int(max(0, beats[0][0] - 3) * 250)
-        rec = wfdb.rdrecord(path[:-4], sampfrom=lo, sampto=min(225000, int((beats[-1][1] + 3) * 250)))
-        p = resample_poly(np.nan_to_num(rec.p_signal.T), 64, 125, axis=1)
-        x = np.full((12, p.shape[1]), np.nan, np.float32)
-        x[1], x[10] = p[0], p[1]
-        valid, peaks = detect(x)
-        if not regular(peaks, 0.1):
-            continue
-        ref = np.median([b - a for a, b in beats])
-        row = {}
-        for name, f in (("amit", amit), ("ours", ours)):
-            o = f(x, peaks, valid)
-            if o:
-                row[name] = np.median(list(o[1].values())) - o[0] - ref
-                if o[2]:
-                    row["conf"] = o[2].confidence
-        rows.append(row)
-    return rows
-
-
-print("QT error in ms (method minus doctors)")
-if args.ludb:
-    report("LUDB design half", ludb(args.ludb, True))
-    report("LUDB held-out half", ludb(args.ludb, False))
-if args.qtdb:
-    report("QTDB (2 leads)", qtdb(args.qtdb))
+if __name__ == "__main__":
+    main()
