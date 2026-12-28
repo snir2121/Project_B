@@ -43,6 +43,36 @@ When a task is done, set its Status to [x], add the completion date to Notes, an
 - **Description:** Go over Amit's QT tool and Noam & Itamar's wave segmentation and QT measurement (`docs/refs/Noam_project/`): what they detect (Q, R, S, T points), how accurate they are, and what's missing for our Long QT model (type classification, heart-rate rules). Run them on the two Long QT example files.
 - **Notes:** Added 2026-12-19. Needs Amit's code (T12). See ideas 16–21 in `feature_ideas.md`.
 
+### T15. Build the signal pipeline (before the midterm)
+- **Status:** [ ]
+- **Priority:** High
+- **Description:** Read the 24-hour ISHNE Holter files, filter the signal, detect R-peaks, compute heart rate and keep only stable windows.
+- **Notes:** Added 2026-12-28. Phase 1 in the PDR timeline: Dec 21 – Jan 20. Owner not set.
+
+### T16. Wave-point detection and QTc (first version before the midterm)
+- **Status:** [ ]
+- **Priority:** High
+- **Description:** Wavelet-based detection of QRS onset, Q, R, S and T-wave end; then QT and QTc per beat, median per stable window, and a summary per recording.
+- **Notes:** Added 2026-12-28. PDR timeline: Jan 4 – Feb 1, with a working end-to-end version for the midterm. Needs T14 and T15. Check that QTc of the normal patients falls in the normal range. Owner not set.
+
+### T17. Decide how to measure the wave-point error
+- **Status:** [ ]
+- **Priority:** Medium
+- **Description:** We use no public databases, and the Rambam data has no marked wave points. Option: mark a small set of beats ourselves and ask Miri to spot-check them.
+- **Notes:** Added 2026-12-28. See `project_plans.md`, "Evaluation requirements".
+
+### T18. Design the type classifier (before the midterm)
+- **Status:** [ ]
+- **Priority:** Medium
+- **Description:** Design the 1D CNN on median beats and the feature-based baseline, so they are ready to train when the labeled data arrives.
+- **Notes:** Added 2026-12-28. Needs an answer from Miri on where the type labels come from (`questions.md`). Owner not set.
+
+### T19. Midterm presentation
+- **Status:** [ ]
+- **Priority:** High
+- **Description:** Present the end-to-end pipeline and the type classifier design.
+- **Notes:** Added 2026-12-28. By 2027-01-20 (submission requirements). The lab handbook gives an earlier date, 2027-01-05, so confirm with Boaz or the lab.
+
 ## Done
 
 <!-- Finished tasks are moved here, keeping their number and Notes. -->

@@ -37,6 +37,7 @@ Still to find out: what each team's final product includes (models, code, GUI, r
 ## Facts and constraints
 
 - There are 12 independent channels.
+- Project end: **our goal is the end of March 2027**. The official deadline for the final presentation and report is 2027-05-23 (`docs/lab_docs/project_b_submissions_2027_english.md`).
 
 ## Dataset definitions
 
@@ -61,28 +62,41 @@ All recordings must be split by patient, not by individual windows or files. The
 - Heart conditions: Long QT, Brugada. Possibly Yoav's lab pages.
 - Signal processing for ECG.
 
-## Initial project plan
+## Project plan
 
-This is the initial working plan and should be revised after confirming the data and clinical requirements with Boaz and Miri.
+Updated 2026-12-28 to match the PDR (`docs/presentations_and_reports/PDR_11085_LongQT.pptx`). It replaces the initial Brugada-first plan, which is in the Git history.
 
-> **Note (2026-12-12):** This plan was written before the decision to build on the previous projects. Stages 2–4 (training our own models) may be replaced, fully or partly, by reusing and comparing the previous teams' models. Stage 5 (the clinician-facing prototype) is now the center of the project.
->
-> **Note (2026-12-17):** Out of date. Our part is now the Long QT model, and Miri will supply Long QT data (see Decisions, 2026-12-17). The "Recommended direction" below, which puts Brugada first and Long QT aside, no longer applies.
+### Method
 
-### Recommended direction
+1. **Clean and analyze the signal:** band-pass filter, baseline removal, R-peak detection and wavelet transform. Keep only windows with a stable heart rate (50–120 bpm, ≤10 bpm change per minute).
+2. **Find the wave points:** wavelet-based detection of QRS onset, Q, R, S and T-wave end on every beat. Builds on the previous projects' segmentation, with the focus on a more precise T-wave end.
+3. **Measure QT and QTc:** QRS onset to T-wave end on every beat, median per stable window, compared with the 440/460 ms limits. Formula: Bazett, still to confirm with Miri.
+4. **Classify the type:** 1D CNN on median beats from all leads, combined into one answer per patient (LQT1, LQT2, LQT3 or other). Baseline for comparison: T-wave features with gradient boosting.
 
-- Prioritize **Brugada classification**, because the current reported dataset contains about 120 Brugada recordings versus about 12 Long QT recordings, and Brugada is the more important clinical priority.
-- Validate whether the available Brugada recordings are Type 1 only and ensure that the target labels match the doctor's requirements.
-- Use ECG-wave segmentation as a supporting foundation rather than making it the final clinical objective.
-- Do not make Long QT the main direction until the availability and quality of classified Long QT data are confirmed.
+### Targets (as presented in the PDR deck)
 
-### Development stages
+- QTc error: ≤ 20 ms.
+- Long QT yes/no: sensitivity ≥ 90%, specificity ≥ 90%.
+- Type: accuracy per patient ≥ 90%.
+- Results shown in the Holter viewer, through the plugin.
 
-1. Inspect the raw files, sampling rates, channels, annotations, patient identifiers, labels, and recording counts.
-2. Establish a simple baseline using engineered ECG features with Logistic Regression or Random Forest. Use it as a sanity check and comparison point, not necessarily as the final model.
-3. Train a 1D U-Net or similar temporal model for P-wave, QRS, T-wave, and background segmentation using the available annotated data where appropriate.
-4. Train and compare 1D CNN and 1D ResNet models for Brugada classification. Consider CNN-BiLSTM or an ensemble only if they improve validation performance.
-5. Build a clinician-facing prototype that displays suspicious Holter windows, predictions, confidence, and relevant ECG features.
+These are our own targets. Boaz and Miri have not confirmed them, as far as this file records.
+
+### Timeline
+
+| Phase | Dates |
+|---|---|
+| Setup and signal pipeline | Dec 21 – Jan 20 |
+| Wave-point detection | Jan 4 – Feb 1 |
+| **Midterm presentation** | **Jan 20, 2027** |
+| Calibrate on Rambam data | Feb 1 – Mar 1 |
+| Type classifier (CNN and feature baseline) | Feb 15 – Mar 15 |
+| Plugin integration (with the Brugada team) | Mar 1 – end of March |
+| **Final presentation and report (our goal)** | **End of March 2027** |
+
+Calibration and the type classifier depend on Miri's labeled data (expected end of January 2027).
+
+**Midterm milestone:** an end-to-end pipeline (24-hour Holter in, wave points and QTc summary out), and a type classifier that is designed and ready for the labeled data.
 
 ### Evaluation requirements
 
@@ -94,7 +108,7 @@ This is the initial working plan and should be revised after confirming the data
 - Treat the system as clinical decision support, not an autonomous diagnosis tool.
 
 **For our Long QT model (added 2026-12-17):**
-- Wave points: timing error in ms for QRS onset and T-wave end, compared with reference annotations (e.g. LUDB/ISP) where available.
+- Wave points: timing error in ms for QRS onset and T-wave end, on Rambam recordings only (no public databases; see Decisions, 2026-12-20). The Rambam data has no marked wave points, so we still need to decide what to compare with, e.g. a small set of beats we mark ourselves and Miri spot-checks.
 - QTc: error in ms against Miri's measured values in her PDF reports, per page and per patient. Check for a systematic offset (Noam found about 30 ms) and for overestimation (Miri's comment on Amit's tool).
 - Long QT yes/no: sensitivity and specificity per patient, using the 440 ms (men) and 460 ms (women) limits.
 - Type (LQT1 / LQT2 / LQT3 / other): accuracy per patient, with a confusion matrix.
@@ -133,6 +147,17 @@ This is the initial working plan and should be revised after confirming the data
 - **Data:** Miri will send her PDF reports with QTc measurements from 15 years of Holters, plus the matching Holter recordings, anonymized. Each PDF page has one QTc value and a time stamp into the Holter, and we may assume every beat on the page has about that QTc. Target: end of January 2027, maybe the first ~5 earlier.
 - **Starting points:** Amit's QT tool (measures QT/QTc in windows, picks the strictest lead, no type detection) and Noam & Itamar's wave segmentation and QT measurement (`docs/refs/Noam_project/`).
 - **Still to do:** confirm the split with Boaz. Yoav sends Miri the shared Drive link for the Long QT data (TODO T13).
+
+### 2026-12-20 — Use Rambam data only, no public databases
+
+- **Decision:** we will not use public ECG databases (e.g. LUDB, QT Database) for training or evaluation. We use the Rambam Holters we already have (Brugada and normal) and Miri's Long QT data, expected at the end of January 2027.
+- **Consequence:** until Miri's data arrives we have no reference values for wave points or QTc. Before then we can only run sanity checks, e.g. that QTc of the normal patients falls in the normal range.
+- **Open:** how to measure the wave-point error in ms (see Evaluation requirements).
+
+### 2026-12-28 — Aim to finish by the end of March 2027
+
+- **Decision:** our goal for the final presentation and report is the end of March 2027, as in the PDR timeline. The official deadline is 2027-05-23, which leaves about 8 weeks of margin.
+- **Main risk:** calibration and the type classifier depend on Miri's data, so a delay past the end of January directly affects this goal.
 
 ## General notes
 

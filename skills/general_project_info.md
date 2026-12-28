@@ -23,6 +23,7 @@
 - **Previous projects:** two earlier projects on this same problem are finished: **Amit** (trained models to identify Brugada and a QT/QTc measurement tool) and **Einbar & Eliah** (trained models to identify Brugada). Their work is to be added to the repository (see `docs/planning/TODO.md`, T12).
 - **Project direction (decided with Boaz on 2026-12-12):** no pivot. Build on the previous projects, improve what's needed, add features, and deliver a complete product that the doctor (Miri) will use.
 - **Our part: the Long QT model (agreed 2026-12-17).** Yoav & Snir build the Long QT model. Einbar & Eliah build the plugin for the Spacelabs software and keep improving the Brugada model. The final product is **one plugin** that includes both models. Details and requirements are in `docs/planning/project_plans.md` ("Decisions", 2026-12-17) and `docs/planning/meeting_notes_2026-12-17_rambam.md`.
+- **Data and schedule (updated 2026-12-28):** we use Rambam data only, no public ECG databases. Our goal is to finish by the end of March 2027 (official deadline: 2027-05-23). Method, targets and timeline are in `docs/planning/project_plans.md` ("Project plan").
 
 ## Intended system
 
