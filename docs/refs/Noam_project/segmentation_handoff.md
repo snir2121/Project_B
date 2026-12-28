@@ -27,7 +27,7 @@ The final presentation and the shipped ensemble summary give the following **QT 
 
 The ISP figures differ across artifacts. The exact evaluation inputs behind that difference are unverified. The presentation also reports 14.04 ms for a 500 Hz experiment. The supplied GUI uses the 128 Hz checkpoints. The 128 Hz output grid has 7.8125 ms spacing, and preprocessing, labels and waveform morphology can introduce additional error. [Noam’s final presentation](final%20report%20%2B%20presentation/Final%20Presentation.md#analyzing-interval-timing-errors)
 
-The metric measures the length of the QT interval. Opposite effects on the interval can cancel when QRS onset and T end shift in the same direction. The supplied evaluator computes timing errors on matched predictions and excludes unmatched beats and QT pairs rejected by its duration rules. It also calculates QTc error using reference RR, so its QTc results omit beat-detection and RR errors. Ask what Amit’s reported ~30 ms measures and compare the raw per-beat outputs under one protocol.
+The metric measures the length of the QT interval. Opposite effects on the interval can cancel when QRS onset and T end shift in the same direction. The supplied evaluator computes timing errors on matched predictions and excludes unmatched beats and QT pairs rejected by its duration rules. It also calculates QTc error using reference RR, so its QTc results omit beat-detection and RR errors. The separate ~30 ms figure is the systematic offset Noam and Itamar reported on two Rambam Holters. Compare Amit’s and Noam’s raw per-beat outputs under one protocol.
 
 ## Review findings that affect reuse
 
